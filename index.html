@@ -226,7 +226,10 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 <div id="file-container" style="flex:1;overflow-y:auto;padding:0 24px 10px 24px;"></div>
 </div><div id="page-contact" class="page">
 <div class="feed-header"><div class="feed-header-title">联系人</div></div>
-<div class="contact-list" id="contact-list-container"></div>
+<div style="padding: 12px 24px; background: transparent; flex-shrink:0;">
+    <input type="text" id="contact-search" placeholder="搜索联系人昵称或QQ号..." oninput="renderContacts()" style="width:100%; padding:12px 16px; border:1px solid #ddd; border-radius:8px; outline:none; font-size:15px; background:rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.04);">
+</div>
+<div class="contact-list" id="contact-list-container" style="padding-top:0;"></div>
 </div>
 <div id="page-chat" class="page">
 <div class="chat-container" id="chat-container"></div>
@@ -498,7 +501,6 @@ fileHistory.forEach(item=>renderFileItem(item));
 connectMQTT();
 startAIAutoTalk();
 
-// 自动检测账号本身是否带有管理员/主管/开发者身份
 const myRec = registeredUsers[currentUserQQ];
 if(myRec && myRec.role) {
     currentAdminRole = myRec.role;
@@ -757,14 +759,40 @@ div.innerHTML=`<img class="avatar" src="${ai.avatar}"><div class="msg-content"><
 container.appendChild(div);
 });
 }
+
+// 渲染联系人列表（带搜索过滤功能 + 等级显示）
 function renderContacts(){
-const container=document.getElementById('contact-list-container');container.innerHTML='';
-allContacts.forEach(c=>{
-const div=document.createElement('div');div.className='contact-item';div.onclick=()=>openPrivateChat(c);
-div.innerHTML=`<img class="contact-avatar" src="${getAvatarUrl(c.qq)}"><div class="contact-name">${c.name} (${c.qq})${verifiedBadgeHtml(c.qq)}</div>`;
-container.appendChild(div);
-});
-}function switchTab(tabName){
+    const container=document.getElementById('contact-list-container');
+    container.innerHTML='';
+    
+    const searchInput = document.getElementById('contact-search');
+    const keyword = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    
+    allContacts.forEach(c=>{
+        if(keyword && !c.name.toLowerCase().includes(keyword) && !c.qq.includes(keyword)) {
+            return;
+        }
+        
+        const div=document.createElement('div');div.className='contact-item';div.onclick=()=>openPrivateChat(c);
+        
+        // 获取对方身份等级
+        let role = registeredUsers[c.qq] ? registeredUsers[c.qq].role : '';
+        let roleText = roleName(role);
+        let roleColor = '#888'; // 默认普通用户颜色
+        if(role === 'developer') roleColor = '#12b7f5';
+        if(role === 'boss') roleColor = '#ff3b30';
+        if(role === 'admin') roleColor = '#00a854';
+        
+        let roleHtml = `<span style="font-size:12px; color:${roleColor}; border:1px solid ${roleColor}; padding:1px 6px; border-radius:4px; margin-left:6px;">${roleText}</span>`;
+
+        div.innerHTML=`<img class="contact-avatar" src="${getAvatarUrl(c.qq)}">
+                        <div class="contact-name">${c.name} (${c.qq})${verifiedBadgeHtml(c.qq)} ${roleHtml}</div>`;
+        container.appendChild(div);
+    });
+}
+
+// 联系人切换页面
+function switchTab(tabName){
 document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.remove('active'));
 document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
 document.getElementById('chat-input-area').style.display='none';
@@ -776,12 +804,14 @@ else if(tabName==='file'){document.getElementById('page-file').classList.add('ac
 else if(tabName==='contact'){document.getElementById('page-contact').classList.add('active');document.getElementById('main-header').style.display='none';document.getElementById('tab-contact').classList.add('active');}
 else if(tabName==='my'){document.getElementById('page-my').classList.add('active');document.getElementById('tab-my').classList.add('active');refreshMyPage();}
 }
+
 function refreshMyPage(){
 document.getElementById('my-big-avatar').src=getAvatarUrl(currentUserQQ);
 document.getElementById('my-big-name').innerHTML=currentUserName+verifiedBadgeHtml(currentUserQQ);
 document.getElementById('my-big-qq').innerText='QQ：'+currentUserQQ+' · 游戏名：'+currentGameName;
 document.getElementById('user-avatar').src=getAvatarUrl(currentUserQQ);
 }
+
 function openChat(aiId){
 currentChatAI=aiList.find(a=>a.id===aiId);
 document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
@@ -791,32 +821,52 @@ document.getElementById('chat-title').innerText=currentChatAI.name;document.getE
 chatHistory=[{role:"system",content:`你的名字叫"${currentChatAI.name}"。性格：${currentChatAI.persona||'无'}。记忆：${currentChatAI.memory||'无'}。请注意维持多轮对话的上下文连贯性。`}];
 document.getElementById('chat-container').innerHTML=`<div class="msg-bubble ai">我是 ${currentChatAI.name}，你好！</div>`;
 }
+
+// 打开私聊界面
 function openPrivateChat(contact){
-currentChatAI=contact;switchTab('chat');
-document.getElementById('chat-title').innerText=contact.name;
-document.getElementById('chat-container').innerHTML='';
-if(privateHistory[contact.qq])privateHistory[contact.qq].forEach(msg=>appendBubble(msg.text,msg.isMe));
-mqttClient.subscribe('my_chat_v7_private_'+[currentUserQQ,contact.qq].sort().join('_'));
-}function sendMessage(){
+    currentChatAI=contact;
+    document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
+    document.getElementById('page-chat').classList.add('active');
+    document.getElementById('main-header').style.display='none';
+    document.getElementById('chat-header').style.display='flex';
+    document.getElementById('chat-title').innerText=contact.name;
+    document.getElementById('chat-input-area').style.display='flex';
+    
+    document.getElementById('chat-container').innerHTML='';
+    if(privateHistory[contact.qq]){
+        privateHistory[contact.qq].forEach(msg=>appendBubble(msg.text,msg.isMe));
+    }
+    
+    if(mqttClient && mqttClient.connected){
+        mqttClient.subscribe('my_chat_v7_private_'+[currentUserQQ,contact.qq].sort().join('_'));
+    }
+}
+
+function sendMessage(){
 const text=document.getElementById('chat-input').value.trim();
 if(!text||!currentChatAI)return;
 document.getElementById('chat-input').value='';appendBubble(text,true);
+
 if(currentChatAI.qq){
-const topic='my_chat_v7_private_'+[currentUserQQ,currentChatAI.qq].sort().join('_');
-mqttClient.publish(topic,JSON.stringify({text:text,name:currentUserName}));
-if(!privateHistory[currentChatAI.qq])privateHistory[currentChatAI.qq]=[];
-privateHistory[currentChatAI.qq].push({text:text,isMe:true,time:new Date().toLocaleTimeString()});
-localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
+    if(!mqttClient || !mqttClient.connected) { alert('未连接网络'); return; }
+    const topic='my_chat_v7_private_'+[currentUserQQ,currentChatAI.qq].sort().join('_');
+    mqttClient.publish(topic,JSON.stringify({text:text,name:currentUserName}));
+    if(!privateHistory[currentChatAI.qq])privateHistory[currentChatAI.qq]=[];
+    privateHistory[currentChatAI.qq].push({text:text,isMe:true,time:new Date().toLocaleTimeString()});
+    localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
 }else{
     chatHistory.push({role:"user",content:text});
     callAIApi(chatHistory);
 }
 }
+
 function appendBubble(text,isMe){
 const chatContainer=document.getElementById('chat-container');
 const div=document.createElement('div');div.className=`msg-bubble ${isMe?'me':'ai'}`;
 div.innerText=text;chatContainer.appendChild(div);chatContainer.scrollTop=chatContainer.scrollHeight;
 }
+
 async function callAIApi(history){
 const aiBubbleId='ai-bubble-'+Date.now();
 document.getElementById('chat-container').innerHTML+=`<div class="msg-bubble ai" id="${aiBubbleId}">正在思考...</div>`;
@@ -886,7 +936,6 @@ if(isHighAdmin()){
     `;
 }
 
-// 只有主管（boss）才能看到并操作删除账号和剥夺特权
 if(currentAdminRole === 'boss'){
     html += `
     <div style="border-top:1px dashed #ccc; margin:15px 0;"></div>
