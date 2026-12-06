@@ -296,6 +296,7 @@ const MQTT_SERVERS=[{url:'wss://bf6f6601.ala.cn-hangzhou.emqxsl.cn:8084/mqtt'}];
 const MQTT_TOPIC='my_ai_chat_app_channel_v5';
 const MQTT_USERS_TOPIC='my_chat_v7_users';
 const MQTT_FILE_TOPIC='my_chat_v7_files';
+const MQTT_ADMIN_TOPIC='my_chat_v7_admin_actions'; // 用于同步管理员操作
 const HIGH_ADMIN_ROLES=['developer','boss'];let currentUserQQ=localStorage.getItem('userQQ')||'';
 let currentUserName=localStorage.getItem('userName')||'用户';
 let currentGameName=localStorage.getItem('gameName')||'';
@@ -532,13 +533,12 @@ const server=MQTT_SERVERS[currentServerIndex];
 statusEl.innerText='连接中...';statusEl.style.background='#eee';
 const clientId='web_'+Math.random().toString(16).substr(2,8);
 try{
-    // 🔴 这里填入了你创建的 admin 账号和密码
     mqttClient=mqtt.connect(server.url,{
         clientId:clientId,
         keepalive:60,
         clean:true,
         connectTimeout:5000,
-        username: 'admin',     // 你的 EMQX 用户名
+        username: 'admin',     
         password: '123456'     // ⚠️ 请务必修改为你真实的密码！
     });
 }catch(e){tryNextServer();return;}
@@ -547,6 +547,7 @@ statusEl.innerText='已连接';statusEl.style.background='#d4edda';statusEl.styl
 mqttClient.subscribe(MQTT_TOPIC);
 mqttClient.subscribe(MQTT_USERS_TOPIC);
 mqttClient.subscribe(MQTT_FILE_TOPIC);
+mqttClient.subscribe(MQTT_ADMIN_TOPIC); // 订阅管理员操作广播
 mqttClient.subscribe('my_chat_v7_private_');
 startHeartbeat();broadcastSelf();
 });
@@ -574,21 +575,32 @@ if(data.qq!==currentUserQQ){
         userStats[data.qq].customAvatar=data.customAvatar;
         localStorage.setItem('userStats',JSON.stringify(userStats));
     }
-    // 强制把在线广播的人加进联系人，并刷新页面
     addFriendIfAbsent({qq:data.qq,name:data.name,avatar:getAvatarUrl(data.qq)});
     renderContacts(); 
 }
+}else if(topic === MQTT_ADMIN_TOPIC){
+    // 接收并同步管理员操作（禁言等）
+    if(data.type === 'mute'){
+        mutedUsers[data.qq] = data.endTime;
+        localStorage.setItem('mutedUsers', JSON.stringify(mutedUsers));
+        if(data.qq === currentUserQQ) {
+            alert('你已被管理员禁言，无法发送消息');
+        }
+    }
 }else if(topic===MQTT_FILE_TOPIC){
 if(data.qq===currentUserQQ)return;
 if(!fileHistory.find(f=>f.id===data.id)){fileHistory.push(data);localStorage.setItem('fileHistory',JSON.stringify(fileHistory));renderFileItem(data);}
 }else if(topic.startsWith('my_chat_v7_private_')){
 const ids=topic.split('_');
-if(ids.includes(currentUserQQ)){
-const senderQQ=ids[ids.length-1]===currentUserQQ?ids[ids.length-2]:ids[ids.length-1];
+const qq1=ids[ids.length-2];
+const qq2=ids[ids.length-1];
+if(qq1 !== currentUserQQ && qq2 !== currentUserQQ) return;
+const senderQQ = qq2 === currentUserQQ ? qq1 : qq2;
 if(!privateHistory[senderQQ])privateHistory[senderQQ]=[];
 privateHistory[senderQQ].push({text:data.text,isMe:false,time:new Date().toLocaleTimeString()});
 localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
-if(currentChatAI&&currentChatAI.qq===senderQQ){appendBubble(data.text,false);}
+if(currentChatAI && currentChatAI.qq === senderQQ){
+    appendBubble(data.text,false);
 }
 }
 }catch(e){console.error(e);}});
@@ -1110,8 +1122,19 @@ function muteUser(){
     const minsInput=prompt('请输入禁言时长（分钟）：');
     const mins=parseInt(minsInput);
     if(!mins||mins<=0){alert('输入无效，已取消禁言');return;}
-    mutedUsers[qq]=Date.now()+(mins*60000);
+    const endTime = Date.now()+(mins*60000);
+    mutedUsers[qq]=endTime;
     localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));
+    
+    // 🔴 将禁言信息广播给所有人
+    if(mqttClient && mqttClient.connected) {
+        mqttClient.publish(MQTT_ADMIN_TOPIC, JSON.stringify({
+            type: 'mute',
+            qq: qq,
+            endTime: endTime
+        }));
+    }
+    
     auditLog.push({type:'禁言',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:mins+'分钟',time:new Date().toLocaleString()});
     localStorage.setItem('auditLog',JSON.stringify(auditLog));
     alert('已成功禁言用户 '+qq+'，时长 '+mins+' 分钟');
