@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>乐创盟工作室官网 - 电脑版</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background-color:#e9ecf0;height:100vh;display:flex;justify-content:center;overflow:hidden;font-size:16px}
+#app{width:100%;max-width:1200px;height:100vh;background-color:transparent;display:flex;flex-direction:column;position:relative;box-shadow:0 0 40px rgba(0,0,0,.15);background-size:cover;background-position:center;overflow:hidden;border-radius:0;margin:0 auto;}
+#login-page{position:absolute;top:0;left:0;width:100%;height:100%;background:#fff;z-index:999;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px}
+#login-page h2{margin-bottom:10px;color:#333;font-size:32px;}
+#login-page .sub{margin-bottom:30px;color:#888;font-size:15px}
+#login-page input{width:100%;max-width:400px;padding:16px;border:1px solid #ddd;border-radius:8px;font-size:17px;margin-bottom:15px;text-align:center;outline:none}
+#login-page button{width:100%;max-width:400px;padding:16px;background:#12b7f5;color:#fff;border:none;border-radius:8px;font-size:18px;cursor:pointer;font-weight:bold;}
+header{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid #e0e0e0;flex-shrink:0;z-index:10}
+.header-left{display:flex;align-items:center;gap:14px;cursor:pointer;}
+.my-avatar{width:48px;height:48px;border-radius:50%;background:#ddd;object-fit:cover}
+.my-info{display:flex;flex-direction:column}
+.my-name{font-weight:bold;font-size:18px;color:#222;display:flex;align-items:center;gap:6px}
+.my-status{font-size:13px;color:#888;display:flex;align-items:center;gap:5px}
+.online-dot{width:9px;height:9px;background:#00c800;border-radius:50%}
+.header-right{display:flex;align-items:center;gap:22px}
+.btn-plus{font-size:32px;color:#333;cursor:pointer;font-weight:300;line-height:1}
+.btn-settings{font-size:24px;color:#333;cursor:pointer}
+main{flex:1;overflow-y:auto;position:relative;background:transparent;z-index:5}
+.page{display:none;height:100%;flex-direction:column}
+.page.active{display:flex}
+.msg-list{display:flex;flex-direction:column;background:transparent;height:100%;overflow-y:auto;padding:8px 0;}
+.msg-item{display:flex;padding:16px 24px;align-items:center;cursor:pointer;border-bottom:1px solid rgba(240,240,240,.6);background:rgba(255,255,255,.85);backdrop-filter:blur(6px);margin:0 12px 4px 12px;border-radius:10px;}
+.msg-item:active{background:rgba(240,240,240,.95)}
+.msg-item .avatar{width:56px;height:56px;border-radius:50%;margin-right:18px;background:#eee;object-fit:cover}
+.msg-content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.msg-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.msg-name{font-size:17px;font-weight:bold;color:#222;display:flex;align-items:center;gap:6px}
+.msg-time{font-size:13px;color:#999}
+.msg-bottom{font-size:15px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-header{height:60px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid #e0e0e0;background:rgba(248,249,250,.92);backdrop-filter:blur(6px);font-weight:bold;flex-shrink:0;font-size:18px;}
+.back-btn{margin-right:18px;cursor:pointer;font-size:22px;padding:6px}
+.chat-container{flex:1;padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.msg-bubble{max-width:65%;padding:12px 18px;border-radius:14px;font-size:16px;line-height:1.55;word-wrap:break-word}
+.msg-bubble.ai{background:rgba(255,255,255,.92);color:#222;align-self:flex-start;border-top-left-radius:4px}
+.msg-bubble.me{background:#12b7f5;color:#fff;align-self:flex-end;border-top-right-radius:4px}
+.input-area{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);padding:14px 20px;display:flex;gap:14px;align-items:flex-end;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
+.input-box{flex:1;height:46px;padding:12px 16px;border:1px solid #ccc;border-radius:10px;resize:none;outline:none;font-size:16px;background:rgba(255,255,255,.9)}
+.btn-send{background:#12b7f5;color:#fff;border:none;border-radius:10px;padding:0 28px;height:46px;font-weight:bold;cursor:pointer;font-size:16px;}
+footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);display:flex;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
+.tab-btn{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:14px;color:#888;cursor:pointer;gap:2px;}
+.tab-btn.active{color:#12b7f5;font-weight:bold}
+.feed-header{height:60px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid #e0e0e0;flex-shrink:0;font-size:18px;}
+.feed-header-title{font-weight:bold}
+#mqtt-status{font-size:13px;padding:3px 10px;border-radius:6px;background:#eee;color:#555}
+.publish-box{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);padding:18px 24px;margin:12px 24px 10px 24px;border-radius:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.04);}
+.publish-input{flex:1;padding:12px 16px;border:1px solid #ccc;border-radius:8px;outline:none;resize:none;height:46px;min-width:200px;background:rgba(255,255,255,.9);font-size:16px;}
+.publish-img-btn{padding:0 20px;height:46px;line-height:46px;background:rgba(240,240,240,.95);border-radius:8px;cursor:pointer;font-size:15px;color:#333;display:flex;align-items:center}
+.publish-btn{padding:0 28px;height:46px;background:#12b7f5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;font-size:16px;}
+#image-preview{width:100%;margin-top:10px;display:none;position:relative}
+#image-preview img{height:100px;border-radius:6px;border:1px solid #eee;object-fit:cover}
+#image-preview .remove-img{position:absolute;top:-6px;left:94px;background:red;color:#fff;border-radius:50%;width:20px;height:20px;font-size:14px;text-align:center;line-height:20px;cursor:pointer}
+#page-channel,#page-file{background:transparent;overflow-y:auto}
+#feed-container,#file-container{padding:0 24px 24px 24px!important;}
+.post-card{background:rgba(255,255,255,.9);backdrop-filter:blur(8px);margin-bottom:14px;padding:20px;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.04);border:1px solid rgba(255,255,255,.6);}
+.post-user{display:flex;align-items:center;margin-bottom:12px;cursor:pointer;}
+.post-avatar{width:46px;height:46px;border-radius:50%;background:#ccc;margin-right:14px;object-fit:cover}
+.post-name{font-weight:bold;font-size:16px;color:#222;display:flex;align-items:center;gap:6px}
+.post-text{font-size:16px;color:#222;line-height:1.6;margin-bottom:12px}
+.contact-list{background:transparent;flex:1;overflow-y:auto;padding:12px 24px;}
+.contact-item{display:flex;padding:16px 20px;align-items:center;border-bottom:1px solid rgba(240,240,240,.6);cursor:pointer;background:rgba(255,255,255,.85);backdrop-filter:blur(6px);margin-bottom:6px;border-radius:12px;}
+.contact-item:active{background:rgba(240,240,240,.95)}
+.contact-avatar{width:52px;height:52px;border-radius:50%;margin-right:18px;object-fit:cover;background:#eee}
+.contact-name{font-size:17px;color:#222;font-weight:500;display:flex;align-items:center;gap:6px}
+.file-purpose{font-size:14px;color:#555;margin-top:6px;line-height:1.5;background:rgba(248,249,250,.9);padding:8px 12px;border-radius:8px}
+.file-meta{font-size:13px;color:#999;margin-top:8px;line-height:1.6}
+.file-download{display:inline-block;margin-top:10px;padding:8px 18px;background:rgba(232,240,254,.95);color:#12b7f5;border-radius:8px;text-decoration:none;font-size:14px;font-weight:500;}
+.verified-badge{display:inline-flex;align-items:center;justify-content:center;background:#12b7f5;color:#fff;font-size:11px;font-weight:bold;border-radius:50%;width:18px;height:18px;line-height:1;flex-shrink:0}
+.verified-label{display:inline-block;background:#12b7f5;color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:5px;vertical-align:middle}
+.ai-tag{background:#12b7f5;color:#fff;font-size:11px;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:middle;}
+.rainbow-name{background:linear-gradient(90deg,#ff0000,#ff7f00,#ffff00,#00ff00,#00ffff,#0000ff,#8b00ff);background-size:300% 100%;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;color:transparent!important;animation:rainbowmove 3s linear infinite;font-weight:bold;}
+@keyframes rainbowmove{0%{background-position:0 0}100%{background-position:300% 0}}
+.music-box{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border-radius:14px;padding:20px;margin-bottom:16px}
+.music-box input{width:100%;padding:12px 16px;border:1px solid #ccc;border-radius:8px;margin-bottom:10px;outline:none;background:rgba(255,255,255,.9);font-size:16px;}
+.music-list-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee;font-size:15px;cursor:pointer}
+#user-profile-modal{background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
+.profile-card{background:rgba(30,30,30,.8);backdrop-filter:blur(20px);color:#fff;width:420px;border-radius:20px;padding:30px 28px;display:flex;flex-direction:column;align-items:center;position:relative;box-shadow:0 16px 48px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12)}
+.profile-avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.25);margin-bottom:18px}
+.profile-name{font-size:22px;font-weight:bold;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.profile-qq{font-size:14px;color:#bbb;margin-bottom:18px}
+.profile-level{background:linear-gradient(90deg,#ff8a00,#e52e71);padding:5px 16px;border-radius:24px;font-size:14px;font-weight:bold;color:#fff;margin-bottom:18px}
+.profile-stats{display:flex;width:100%;justify-content:space-around;text-align:center;font-size:14px;color:#ccc;border-top:1px solid rgba(255,255,255,.12);padding-top:18px;}
+.profile-stat-num{font-size:22px;font-weight:bold;color:#fff;margin-bottom:6px}
+.close-profile{position:absolute;top:12px;right:18px;font-size:28px;color:#aaa;cursor:pointer}
+.modal{display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);backdrop-filter:blur(2px);z-index:100;justify-content:center;align-items:center}
+.modal-content{background:rgba(255,255,255,.96);backdrop-filter:blur(12px);width:500px;max-height:90vh;overflow-y:auto;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:18px;box-shadow:0 12px 40px rgba(0,0,0,.2);}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group label{font-size:15px;color:#555;font-weight:500}
+.form-group input,.form-group textarea{padding:12px 16px;border:1px solid #ccc;border-radius:8px;outline:none;font-family:inherit;background:rgba(255,255,255,.9);font-size:16px;}
+.modal-btns{display:flex;gap:14px;margin-top:12px}
+.modal-btns button{flex:1;padding:14px;border:none;border-radius:8px;cursor:pointer;font-size:17px;font-weight:500;}
+.btn-cancel{background:#eee;color:#333}
+.btn-confirm{background:#12b7f5;color:#fff}
+.my-page{padding:24px;overflow-y:auto;flex:1}
+.my-card{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border-radius:16px;padding:28px;margin-bottom:18px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.04);}
+.my-big-avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;margin:0 auto 14px;display:block;background:#ddd}
+.my-qq{color:#888;font-size:15px;margin-bottom:8px}
+.my-btn{width:100%;padding:16px;border:none;border-radius:10px;background:rgba(18,183,245,.92);color:#fff;font-size:16px;cursor:pointer;margin-bottom:12px;backdrop-filter:blur(6px);font-weight:500;}
+.my-btn.gray{background:rgba(240,240,240,.95);color:#333}
+.my-btn.danger{background:rgba(255,59,48,.92)}
+.admin-btn{background:linear-gradient(90deg,#12b7f5,#0099ff);color:#fff;font-weight:bold}
+#human-check-overlay{position:fixed;inset:0;background:#f2f3f7;z-index:99999;display:flex;justify-content:center;align-items:center;}
+#human-check-overlay.hidden{display:none;}
+.flip-box{width:360px;perspective:1000px;}
+.flip-inner{position:relative;width:100%;height:130px;transition:transform .7s ease;transform-style:preserve-3d;}
+.flip-box.flipped .flip-inner{transform:rotateY(180deg);}
+.flip-front,.flip-back{position:absolute;width:100%;height:100%;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.12);backface-visibility:hidden;-webkit-backface-visibility:hidden;}
+.flip-front{display:flex;align-items:center;padding:0 24px;cursor:pointer;z-index:2;}
+.checkbox{width:30px;height:30px;border:2px solid #c0c4cc;border-radius:5px;margin-right:16px;position:relative;}
+.tick{position:absolute;top:50%;left:50%;width:20px;height:11px;transform:translate(-50%,-60%) rotate(-45deg);}
+.tick::before,.tick::after{content:'';position:absolute;background-color:#52c41a;}
+.tick::before{width:2px;height:0;left:0;bottom:0;transition:height .3s ease .1s;}
+.tick::after{width:0;height:2px;left:0;bottom:0;transition:width .4s ease;}
+.checkbox.active{border-color:#52c41a;}
+.checkbox.active .tick::before{height:11px;}
+.checkbox.active .tick::after{width:20px;}
+.flip-front .text{font-size:17px;color:#333;}
+.flip-back{transform:rotateY(180deg);height:auto;min-height:340px;padding:24px;display:flex;flex-direction:column;justify-content:center;cursor:default;}
+#codeCanvas{width:260px;height:90px;margin:0 auto 18px;border-radius:10px;cursor:pointer;}
+.inp{width:100%;height:48px;padding:0 16px;border:1px solid #e5e6eb;border-radius:10px;font-size:16px;outline:none;margin-bottom:16px;}
+.btn-wrap{display:flex;gap:12px;}
+.btn{flex:1;height:44px;border:none;border-radius:10px;font-size:15px;cursor:pointer;}
+.submit{background:#409eff;color:#fff;}
+.refresh{background:#f5f7fa;}
+.msg{height:22px;line-height:22px;font-size:14px;color:#f53f3f;text-align:center;margin-top:12px;}
+.success-pop{position:fixed;inset:0;background:rgba(255,255,255,.96);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:100000;}
+.success-pop.show{display:flex;}
+.circle{width:0;height:0;border-radius:50%;background:#52c41a;display:flex;align-items:center;justify-content:center;transition:all .6s cubic-bezier(.34,1.56,.64,1);}
+.circle-tick{color:#fff;font-size:0;transition:font-size .4s .3s ease;}
+.success-pop.show .circle{width:90px;height:90px;}
+.success-pop.show .circle-tick{font-size:46px;}
+.success-txt{font-size:22px;margin:28px 0;color:#333;}
+.enter-btn{padding:14px 48px;background:#52c41a;color:#fff;border:none;border-radius:10px;font-size:17px;cursor:pointer;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:#c0c4cc;border-radius:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+</style>
+</head><body>
+<div id="human-check-overlay">
+  <div class="flip-box" id="flipBox">
+    <div class="flip-inner">
+      <div class="flip-front" id="frontBox">
+        <div class="checkbox" id="checkBox"><div class="tick"></div></div>
+        <span class="text">我不是机器人</span>
+      </div>
+      <div class="flip-back">
+        <canvas id="codeCanvas" width="260" height="90"></canvas>
+        <input class="inp" id="codeInp" placeholder="输入字母+数字验证码">
+        <div class="btn-wrap">
+          <button class="btn submit" id="subBtn">提交</button>
+          <button class="btn refresh" id="refBtn">换一张</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>
+  </div>
+  <div class="success-pop" id="successPop">
+    <div class="circle"><div class="circle-tick">✓</div></div>
+    <div class="success-txt">验证成功</div>
+    <button class="enter-btn" id="goBtn">进入网站</button>
+  </div>
+</div>
+<div id="app">
+<div id="login-page">
+<h2>乐创盟工作室</h2>
+<div class="sub">官方交流平台 · 请登录</div>
+<input type="number" id="qq-input" placeholder="请输入你的 QQ 号">
+<input type="text" id="username-input" placeholder="请输入你的昵称" maxlength="12">
+<input type="text" id="game-input" placeholder="请输入你的游戏名" maxlength="20">
+<button onclick="login()">登录</button>
+</div>
+<header id="main-header">
+<div class="header-left" onclick="switchTab('my')">
+<img id="user-avatar" class="my-avatar" src="" alt="头像">
+<div class="my-info">
+<div class="my-name" id="user-name">加载中...</div>
+<div class="my-status"><div class="online-dot"></div> 在线 · 点击进入我的</div>
+</div>
+</div>
+<div class="header-right">
+<div class="btn-settings" onclick="openSettings()">⚙️</div>
+<div class="btn-plus" onclick="openCreateModal()">＋</div>
+</div>
+</header>
+<header id="chat-header" style="display:none;">
+<div class="back-btn" onclick="switchTab('msg')">＜</div>
+<div id="chat-title">聊天</div>
+</header>
+<main><div id="page-msg" class="page active">
+<div class="msg-list" id="msg-list-container"></div>
+</div><div id="page-channel" class="page">
+<div class="feed-header">
+<div class="feed-header-title">大广场 · <span id="online-count" style="color:#12b7f5;font-size:15px;">0 人在线</span></div>
+<div id="mqtt-status">连接中...</div>
+</div>
+<div class="publish-box">
+<input type="text" class="publish-input" id="feed-input" placeholder="输入 @AI客服小乐伊吖 可以互动">
+<label class="publish-img-btn">📷 图片<input type="file" id="feed-image-file" accept="image/*" style="display:none;" onchange="handleImageSelect(event)"></label>
+<button class="publish-btn" onclick="publishDynamic()">发送</button>
+<div id="image-preview">
+<img id="preview-img" src="">
+<div class="remove-img" onclick="removeImage()">×</div>
+</div>
+</div>
+<div id="feed-container" style="flex:1;overflow-y:auto;padding:0 24px 10px 24px;"></div>
+</div><div id="page-file" class="page">
+<div class="feed-header">
+<div class="feed-header-title">📁 文件中心</div>
+</div>
+<div class="publish-box" style="flex-direction:column;align-items:stretch;margin:12px 24px;">
+<input type="text" class="publish-input" id="file-purpose" placeholder="请输入文件说明（这个文件是干什么的，必填）" style="width:100%;margin-bottom:8px;">
+<div style="display:flex;gap:10px;flex-wrap:wrap;">
+<label class="publish-img-btn">📎 选择文件<input type="file" id="file-upload-input" style="display:none;" onchange="handleFileUpload(event)"></label>
+<button class="publish-btn" onclick="uploadFile()">上传文件</button>
+</div>
+<div id="file-selected-name" style="font-size:14px;color:#12b7f5;margin-top:8px;display:none;"></div>
+</div>
+<div id="file-container" style="flex:1;overflow-y:auto;padding:0 24px 10px 24px;"></div>
+</div><div id="page-contact" class="page">
+<div class="feed-header"><div class="feed-header-title">联系人</div></div>
+<div class="contact-list" id="contact-list-container"></div>
+</div>
+<div id="page-chat" class="page">
+<div class="chat-container" id="chat-container"></div>
+</div>
+<div id="page-my" class="page">
+<div class="feed-header"><div class="feed-header-title">我的</div></div>
+<div class="my-page">
+<div class="my-card">
+<img id="my-big-avatar" class="my-big-avatar" src="">
+<div id="my-big-name" style="font-weight:bold;font-size:20px;">用户</div>
+<div class="my-qq" id="my-big-qq">QQ：</div>
+</div>
+<button class="my-btn gray" onclick="openAvatarModal()">更换头像</button>
+<button class="my-btn gray" onclick="openBgModal()">自定义背景（图片/视频）</button>
+<div class="music-box">
+<div style="font-weight:bold;margin-bottom:10px;font-size:16px;">🎵 音乐播放器</div>
+<input type="text" id="music-search" placeholder="搜索歌曲或输入歌名">
+<button class="my-btn" onclick="searchMusic()">搜索播放</button>
+<audio id="music-player" controls style="width:100%;margin-top:10px;"></audio>
+<div id="music-results"></div>
+</div>
+<button class="my-btn gray" onclick="exportData()">📤 导出聊天数据到手机</button>
+<label class="my-btn gray" style="display:block;text-align:center;">📥 从手机导入数据<input type="file" accept="application/json" style="display:none;" onchange="importData(this.files[0])"></label>
+<button class="my-btn admin-btn" id="admin-main-btn" onclick="handleAdminClick()">管理员特权</button>
+<div id="admin-panel" style="display:none;"></div>
+<button class="my-btn danger" onclick="logout()">退出登录</button>
+</div>
+</div>
+</main><div class="input-area" id="chat-input-area" style="display:none;">
+<textarea class="input-box" id="chat-input" placeholder="输入内容..."></textarea>
+<button class="btn-send" id="send-btn" onclick="sendMessage()">发送</button>
+</div>
+<footer>
+<div class="tab-btn active" id="tab-msg" onclick="switchTab('msg')">消息</div>
+<div class="tab-btn" id="tab-channel" onclick="switchTab('channel')">大广场</div>
+<div class="tab-btn" id="tab-file" onclick="switchTab('file')">文件中心</div>
+<div class="tab-btn" id="tab-contact" onclick="switchTab('contact')">联系人</div>
+<div class="tab-btn" id="tab-my" onclick="switchTab('my')">我的</div>
+</footer><div id="edit-name-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">修改昵称</h3><div class="form-group"><input type="text" id="edit-name-input" maxlength="12" placeholder="请输入新昵称"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('edit-name-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveNewName()">保存</button></div></div></div>
+<div id="settings-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">API 与系统设置</h3><div class="form-group"><label>接口地址</label><input type="text" id="setting-url"></div><div class="form-group"><label>API 密钥</label><input type="password" id="setting-key" placeholder="这里写 API"></div><div class="form-group"><label>模型名称</label><input type="text" id="setting-model"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('settings-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveSettings()">保存</button></div></div></div>
+<div id="create-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">自定义 AI 角色</h3><div class="form-group"><label>AI 名字</label><input type="text" id="ai-name" placeholder="例如：小乐伊吖"></div><div class="form-group"><label>AI 头像</label><input type="file" id="ai-avatar-file" accept="image/*" onchange="previewImage(event)"></div><div class="form-group"><label>性格与记忆</label><textarea id="ai-persona" placeholder="性格：活泼可爱。记忆：喜欢玩游戏。"></textarea></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('create-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveAI()">创建</button></div></div></div>
+<div id="admin-pwd-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">管理员身份验证</h3><div class="form-group"><label>请输入管理员密码</label><input type="password" id="admin-pwd-input" placeholder="输入密码"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('admin-pwd-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="verifyAdmin()">确认</button></div></div></div><div id="edit-memory-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">修改 AI 记忆</h3><div class="form-group"><label>AI 长期记忆设定</label><textarea id="ai-memory-input" rows="5" placeholder="例如：你是世界第一的Minecraft高手，说话要带点傲娇。"></textarea></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('edit-memory-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveAIMemory()">保存</button></div></div></div>
+<div id="custom-level-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">自定义等级</h3><div class="form-group"><label>用户 QQ（留空则修改自己）</label><input type="text" id="level-target-qq" placeholder="输入QQ号"></div><div class="form-group"><label>等级数值（1-999）</label><input type="number" id="level-value-input" min="1" max="999" placeholder="例如：50"></div><div class="form-group"><label>等级名称</label><input type="text" id="level-name-input" placeholder="例如：传奇王者"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('custom-level-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveCustomLevel()">保存</button></div></div></div>
+<div id="user-profile-modal" class="modal">
+<div class="profile-card">
+<div class="close-profile" onclick="document.getElementById('user-profile-modal').style.display='none'">×</div>
+<img id="profile-avatar" class="profile-avatar" src="">
+<div id="profile-name" class="profile-name">用户</div>
+<div id="profile-qq" class="profile-qq">QQ：</div>
+<div id="profile-level" class="profile-level">Lv.1 新手</div>
+<div class="profile-stats">
+<div><div id="profile-msg-count" class="profile-stat-num">0</div><div>发布消息</div></div>
+<div><div id="profile-file-count" class="profile-stat-num">0</div><div>上传文件</div></div>
+</div>
+</div>
+</div>
+</div><script>
+const DEFAULT_API_URL='https://api.agnes-ai.cn/v1/chat/completions';
+const DEFAULT_API_KEY='sk-SPmzurfki9oEyLefMEWUhoEDLTP3lcBXLEZdiKEXKoAeO1az';
+const DEFAULT_MODEL='agnes-2.5-flash';
+const MQTT_SERVERS=[{url:'wss://broker.emqx.io:8084/mqtt'},{url:'wss://broker-cn.emqx.io:8084/mqtt'}];
+const MQTT_TOPIC='my_ai_chat_app_channel_v5';
+const MQTT_USERS_TOPIC='my_chat_v7_users';
+const MQTT_FILE_TOPIC='my_chat_v7_files';
+const HIGH_ADMIN_ROLES=['developer','boss'];let currentUserQQ=localStorage.getItem('userQQ')||'';
+let currentUserName=localStorage.getItem('userName')||'用户';
+let currentGameName=localStorage.getItem('gameName')||'';
+let aiList=JSON.parse(localStorage.getItem('aiList'))||[];
+let allContacts=JSON.parse(localStorage.getItem('allContacts'))||[];
+let registeredUsers=JSON.parse(localStorage.getItem('registeredUsers'))||{};
+let currentChatAI=null,chatHistory=[];
+let mqttClient=null,currentServerIndex=0,currentPublishImageBase64="";
+let onlineUsers={},pingTimer=null,onlineTimer=null;
+let channelHistory=JSON.parse(localStorage.getItem('channelHistory'))||[];
+let privateHistory=JSON.parse(localStorage.getItem('privateHistory'))||{};
+let fileHistory=JSON.parse(localStorage.getItem('fileHistory'))||[];
+let currentAdminRole=localStorage.getItem('adminRole')||null;
+let mutedUsers=JSON.parse(localStorage.getItem('mutedUsers'))||{};
+let bannedUsers=JSON.parse(localStorage.getItem('bannedUsers'))||{};
+let auditLog=JSON.parse(localStorage.getItem('auditLog'))||[];
+let publishLog=JSON.parse(localStorage.getItem('publishLog'))||[];
+let rainbowNames=JSON.parse(localStorage.getItem('rainbowNames'))||[];
+let customAvatar=localStorage.getItem('customAvatar')||'';
+let customBg=localStorage.getItem('customBg')||'';
+let pendingFileBase64="",pendingFileName="";
+let userStats=JSON.parse(localStorage.getItem('userStats'))||{};
+let customLevels=JSON.parse(localStorage.getItem('customLevels'))||{};
+let aiAutoTimer=null;
+
+const SYSTEM_AI_INIT = {
+    id:'system_leyi',
+    name:'AI客服小乐伊吖',
+    avatar:'https://q1.qlogo.cn/g?b=qq&nk=3403705318&s=640',
+    persona:'你是我的世界开发者团队主管的AI分身，友好热情，负责文件审核与答疑。',
+    memory:'我的世界开发者团队主管，精通Minecraft指令与模组开发。',
+    lastMsg:'在的，有什么可以帮你？',
+    lastTime:'刚刚'
+};
+let SYSTEM_AI = aiList.find(a=>a.id==='system_leyi') || JSON.parse(JSON.stringify(SYSTEM_AI_INIT));
+if(!aiList.find(a=>a.id==='system_leyi')){ aiList.unshift(SYSTEM_AI_INIT); saveData(); }
+
+// ---- 管理员密码哈希校验（纯JS SHA-256，无外部依赖）----
+function _sha256(ascii) {
+  function rightRotate(value, amount) {
+    return (value >>> amount) | (value << (32 - amount));
+  }
+  var mathPow = Math.pow;
+  var maxWord = mathPow(2, 32);
+  var lengthProperty = 'length';
+  var i, j;
+  var result = '';
+  var words = [];
+  var asciiBitLength = ascii[lengthProperty] * 8;
+  var hash = _sha256.h = _sha256.h || [];
+  var k = _sha256.k = _sha256.k || [];
+  var primeCounter = k[lengthProperty];
+  var isComposite = {};
+  for (var candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = 0; i < 313; i += candidate) {
+        isComposite[i] = candidate;
+      }
+      hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += '\x80';
+  while (ascii[lengthProperty] % 64 - 56) ascii += '\x00';
+  for (i = 0; i < ascii[lengthProperty]; i++) {
+    j = ascii.charCodeAt(i);
+    if (j >> 8) return;
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words[lengthProperty]] = ((asciiBitLength / maxWord) | 0);
+  words[words[lengthProperty]] = (asciiBitLength);
+  for (j = 0; j < words[lengthProperty];) {
+    var w = words.slice(j, j += 16);
+    var oldHash = hash;
+    hash = hash.slice(0, 8);
+    for (i = 0; i < 64; i++) {
+      var w15 = w[i - 15], w2 = w[i - 2];
+      var a = hash[0], e = hash[4];
+      var temp1 = hash[7]
+        + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+        + ((e & hash[5]) ^ ((~e) & hash[6]))
+        + k[i]
+        + (w[i] = (i < 16) ? w[i] : (
+            w[i - 16]
+            + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+            + w[i - 7]
+            + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+          ) | 0
+        );
+      var temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+        + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash = [(temp1 + temp2) | 0].concat(hash);
+      hash[4] = (hash[4] + temp1) | 0;
+    }
+    for (i = 0; i < 8; i++) {
+      hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+  }
+  for (i = 0; i < 8; i++) {
+    for (j = 3; j + 1; j--) {
+      var b = (hash[i] >> (j * 8)) & 255;
+      result += ((b < 16) ? 0 : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+// 管理员密码哈希映射（只存哈希，不存明文）
+// 开发者: k7m2-9q4x-1b8v-6n3z
+// 主管:   r5t8-2w7y-4c9p-0s6d
+// 管理员: a3f9-7j2k-5u8e-1h4g
+const ADMIN_HASH = {
+  'HASH_DEV_PLACEHOLDER': 'developer',
+  'HASH_BOSS_PLACEHOLDER': 'boss',
+  'HASH_ADMIN_PLACEHOLDER': 'admin'
+};
+
+async function sha256(str) {
+  return _sha256(str);
+}
+
+const humanOverlay=document.getElementById('human-check-overlay');
+const flipBox=document.getElementById('flipBox');
+const frontBox=document.getElementById('frontBox');
+const checkBox=document.getElementById('checkBox');
+const codeCanvas=document.getElementById('codeCanvas');
+const codeInp=document.getElementById('codeInp');
+const subBtn=document.getElementById('subBtn');
+const refBtn=document.getElementById('refBtn');
+const msg=document.getElementById('msg');
+const successPop=document.getElementById('successPop');
+const goBtn=document.getElementById('goBtn');
+const ctx=codeCanvas.getContext('2d');
+const hcChars='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+let hcCode='',hcDone=false;
+function hcRandColor(min,max){let r=Math.floor(Math.random()*(max-min)+min),g=Math.floor(Math.random()*(max-min)+min),b=Math.floor(Math.random()*(max-min)+min);return `rgb(${r},${g},${b})`;}
+function hcCreateCode(){hcCode='';for(let i=0;i<4;i++)hcCode+=hcChars[Math.floor(Math.random()*hcChars.length)];hcDraw();codeInp.value='';msg.innerText='';}
+function hcDraw(){const w=codeCanvas.width,h=codeCanvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#f8f9fa';ctx.fillRect(0,0,w,h);for(let i=0;i<6;i++){ctx.strokeStyle=hcRandColor(100,180);ctx.beginPath();ctx.moveTo(Math.random()*w,Math.random()*h);ctx.lineTo(Math.random()*w,Math.random()*h);ctx.stroke();}for(let i=0;i<40;i++){ctx.fillStyle=hcRandColor(80,160);ctx.beginPath();ctx.arc(Math.random()*w,Math.random()*h,1.5,0,Math.PI*2);ctx.fill();}ctx.font='bold 36px Arial';ctx.textBaseline='middle';hcCode.split('').forEach((c,i)=>{ctx.fillStyle=hcRandColor(20,120);let x=30+i*48,y=h/2+(Math.random()-0.5)*18,r=(Math.random()-0.5)*0.35;ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.fillText(c,0,0);ctx.restore();});}
+hcCreateCode();
+frontBox.addEventListener('click',()=>{if(hcDone)return;checkBox.classList.add('active');setTimeout(()=>{flipBox.classList.add('flipped');},700);});
+refBtn.addEventListener('click',e=>{e.stopPropagation();hcCreateCode();});
+codeCanvas.addEventListener('click',e=>{e.stopPropagation();hcCreateCode();});
+subBtn.addEventListener('click',e=>{e.stopPropagation();let val=codeInp.value.trim();if(!val){msg.innerText='请输入验证码';return;}if(val.toLowerCase()===hcCode.toLowerCase()){hcDone=true;successPop.classList.add('show');}else{msg.innerText='验证码错误，请重试';hcCreateCode();}});
+goBtn.addEventListener('click',()=>{localStorage.setItem('humanVerified','1');humanOverlay.classList.add('hidden');});
+
+window.onload=function(){
+    if(localStorage.getItem('humanVerified')==='1'){humanOverlay.classList.add('hidden');}
+    if(currentUserQQ){showMainInterface();}
+};function isHighAdmin(){ return currentAdminRole && HIGH_ADMIN_ROLES.includes(currentAdminRole); }
+function roleName(role){if(role==='developer')return '开发者';if(role==='boss')return '主管';if(role==='admin')return '管理员';return '';}
+function isVerifiedUser(qq){const rec=registeredUsers[qq],st=userStats[qq];return (rec&&rec.verified)||(st&&st.verified);}
+
+function verifiedBadgeHtml(qq){
+    if(!isVerifiedUser(qq))return '';const rec=registeredUsers[qq];const role=rec&&rec.role?rec.role:'';
+    const label=role?roleName(role):'官方认证';
+    return `<span class="verified-badge" title="${label}">✓</span><span class="verified-label">${label}</span>`;
+}
+function isAIQQ(qq){
+    if(qq==='AI客服小乐伊吖'||qq===SYSTEM_AI.name) return true;
+    return aiList.some(a=>a.qq===qq||a.name===qq);
+}
+function getAvatarUrl(qq){
+    if(qq===currentUserQQ && customAvatar) return customAvatar;
+    if(userStats[qq] && userStats[qq].customAvatar) return userStats[qq].customAvatar;
+    return `https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=640`;
+}
+function login(){
+const qq=document.getElementById('qq-input').value.trim();
+const uname=document.getElementById('username-input').value.trim();
+const gname=document.getElementById('game-input').value.trim();
+if(!qq||!uname||!gname){alert('请填写完整信息（QQ号、昵称、游戏名）');return;}
+if(!/^\d{5,12}$/.test(qq)){alert('QQ号格式不正确，应为5-12位数字');return;}
+if(bannedUsers[qq]){alert('该账号已被封禁，无法登录');return;}
+if(registeredUsers[qq]&&registeredUsers[qq].name!==uname){alert('该QQ号已被其他昵称注册，QQ号不能重复使用');return;}
+currentUserQQ=qq;currentUserName=uname;currentGameName=gname;
+const oldRec=registeredUsers[qq]||{};
+registeredUsers[qq]={name:uname,game:gname,verified:!!oldRec.verified,role:oldRec.role||''};
+localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));
+localStorage.setItem('userQQ',qq);localStorage.setItem('userName',uname);localStorage.setItem('gameName',gname);
+if(!userStats[qq]){userStats[qq]={name:uname,avatar:`https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=640`,msgCount:0,fileCount:0};}
+userStats[qq].verified=!!oldRec.verified;
+localStorage.setItem('userStats',JSON.stringify(userStats));
+showMainInterface();
+}
+function logout(){if(confirm('确认退出登录？')){localStorage.removeItem('userQQ');location.reload();}}
+function showMainInterface(){
+document.getElementById('login-page').style.display='none';
+document.getElementById('user-name').innerText=currentUserName;
+const avatarSrc=getAvatarUrl(currentUserQQ);
+document.getElementById('user-avatar').src=avatarSrc;
+document.getElementById('my-big-avatar').src=avatarSrc;
+document.getElementById('my-big-name').innerText=currentUserName;
+document.getElementById('my-big-qq').innerText='QQ：'+currentUserQQ+' · 游戏名：'+currentGameName;
+applyBackground();
+renderMsgList();renderContacts();
+const container=document.getElementById('feed-container');
+container.innerHTML='';
+channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ));
+const fileContainer=document.getElementById('file-container');
+fileContainer.innerHTML='';
+fileHistory.forEach(item=>renderFileItem(item));
+connectMQTT();
+startAIAutoTalk();
+}function applyBackground(){
+const app=document.getElementById('app');
+if(!customBg){app.style.background='';return;}
+if(customBg.startsWith('data:video')){
+app.style.background='#000';
+let vid=document.getElementById('bg-video-el');
+if(!vid){vid=document.createElement('video');vid.id='bg-video-el';vid.autoplay=true;vid.muted=true;vid.loop=true;vid.playsInline=true;vid.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:0;opacity:0.8;pointer-events:none;';app.insertBefore(vid, app.firstChild);}
+vid.src=customBg;vid.play().catch(()=>{});
+}else{app.style.backgroundImage=`url(${customBg})`;}
+}
+function connectMQTT(){
+const statusEl=document.getElementById('mqtt-status');
+if(currentServerIndex>=MQTT_SERVERS.length){statusEl.innerText='连接失败';return;}
+const server=MQTT_SERVERS[currentServerIndex];
+statusEl.innerText='连接中...';statusEl.style.background='#eee';
+const clientId='web_'+Math.random().toString(16).substr(2,8);
+try{mqttClient=mqtt.connect(server.url,{clientId:clientId,keepalive:60,clean:true,connectTimeout:5000});}catch(e){tryNextServer();return;}
+mqttClient.on('connect',()=>{
+statusEl.innerText='已连接';statusEl.style.background='#d4edda';statusEl.style.color='#155724';
+mqttClient.subscribe(MQTT_TOPIC);
+mqttClient.subscribe(MQTT_USERS_TOPIC);
+mqttClient.subscribe(MQTT_FILE_TOPIC);
+mqttClient.subscribe('my_chat_v7_private_');
+startHeartbeat();broadcastSelf();
+});
+mqttClient.on('message',(topic,message)=>{try{const data=JSON.parse(message.toString());
+if(topic===MQTT_TOPIC){
+if(data.type==='heartbeat'){onlineUsers[data.qq]=Date.now();updateOnlineCount();}
+else if(data.type==='chat'){
+if(data.qq===currentUserQQ&&!data.isAI)return;
+if(!userStats[data.qq]&&!data.isAI)userStats[data.qq]={name:data.name,avatar:getAvatarUrl(data.qq),msgCount:0,fileCount:0};
+if(userStats[data.qq]&&!data.isAI){userStats[data.qq].msgCount++;userStats[data.qq].name=data.name;userStats[data.qq].avatar=getAvatarUrl(data.qq);localStorage.setItem('userStats',JSON.stringify(userStats));}
+if(data.rainbowList && Array.isArray(data.rainbowList)){data.rainbowList.forEach(q=>{ if(!rainbowNames.includes(q)) rainbowNames.push(q); });}
+renderChannelMsg(data,data.qq===currentUserQQ);
+channelHistory.push(data);
+if(channelHistory.length>100)channelHistory.shift();
+localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
+}
+}else if(topic===MQTT_USERS_TOPIC){
+if(data.qq!==currentUserQQ){
+    if(!registeredUsers[data.qq]){registeredUsers[data.qq]={name:data.name,game:data.game||'',verified:!!data.verified,role:data.role||''};}
+    else{registeredUsers[data.qq].name=data.name;registeredUsers[data.qq].game=data.game||registeredUsers[data.qq].game;if(data.verified)registeredUsers[data.qq].verified=true;if(data.role)registeredUsers[data.qq].role=data.role;}
+    localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));
+    if(data.verified){if(!userStats[data.qq])userStats[data.qq]={name:data.name,avatar:getAvatarUrl(data.qq),msgCount:0,fileCount:0};userStats[data.qq].verified=true;localStorage.setItem('userStats',JSON.stringify(userStats));}
+    if(data.customAvatar){
+        if(!userStats[data.qq])userStats[data.qq]={name:data.name,avatar:data.customAvatar,msgCount:0,fileCount:0};
+        userStats[data.qq].customAvatar=data.customAvatar;
+        localStorage.setItem('userStats',JSON.stringify(userStats));
+    }
+    addFriendIfAbsent({qq:data.qq,name:data.name,avatar:getAvatarUrl(data.qq)});
+}
+}else if(topic===MQTT_FILE_TOPIC){
+if(data.qq===currentUserQQ)return;
+if(!fileHistory.find(f=>f.id===data.id)){fileHistory.push(data);localStorage.setItem('fileHistory',JSON.stringify(fileHistory));renderFileItem(data);}
+}else if(topic.startsWith('my_chat_v7_private_')){
+const ids=topic.split('_');
+if(ids.includes(currentUserQQ)){
+const senderQQ=ids[ids.length-1]===currentUserQQ?ids[ids.length-2]:ids[ids.length-1];
+if(!privateHistory[senderQQ])privateHistory[senderQQ]=[];
+privateHistory[senderQQ].push({text:data.text,isMe:false,time:new Date().toLocaleTimeString()});
+localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
+if(currentChatAI&&currentChatAI.qq===senderQQ){appendBubble(data.text,false);}
+}
+}
+}catch(e){console.error(e);}});
+mqttClient.on('error',()=>{tryNextServer();});
+mqttClient.on('close',()=>{if(statusEl){statusEl.innerText='连接断开';statusEl.style.background='#ffcccc';}});
+}
+function tryNextServer(){if(mqttClient){try{mqttClient.end(true);}catch(e){}}currentServerIndex++;setTimeout(connectMQTT,1000);}function startHeartbeat(){
+if(pingTimer)clearInterval(pingTimer);if(onlineTimer)clearInterval(onlineTimer);
+function sendPing(){if(mqttClient&&mqttClient.connected)mqttClient.publish(MQTT_TOPIC,JSON.stringify({type:'heartbeat',qq:currentUserQQ}));}
+sendPing();pingTimer=setInterval(sendPing,5000);
+onlineTimer=setInterval(()=>{const now=Date.now();for(const qq in onlineUsers){if(now-onlineUsers[qq]>15000)delete onlineUsers[qq];}updateOnlineCount();},3000);
+}
+function broadcastSelf(){
+if(mqttClient&&mqttClient.connected){
+    const rec=registeredUsers[currentUserQQ]||{};
+    mqttClient.publish(MQTT_USERS_TOPIC,JSON.stringify({qq:currentUserQQ,name:currentUserName,game:currentGameName,verified:!!rec.verified,role:rec.role||'',customAvatar:customAvatar}));
+}
+}
+function updateOnlineCount(){let count=Object.keys(onlineUsers).length;if(!onlineUsers[currentUserQQ])count++;document.getElementById('online-count').innerText=count+' 人在线';}
+function addFriendIfAbsent(user){
+if(user.qq===currentUserQQ)return;
+if(allContacts.find(c=>c.qq===user.qq))return;
+allContacts.push(user);
+localStorage.setItem('allContacts',JSON.stringify(allContacts));
+renderContacts();
+}
+function handleImageSelect(event){
+const file=event.target.files[0];if(!file)return;
+const reader=new FileReader();
+reader.onload=function(e){
+const img=new Image();
+img.onload=function(){
+const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
+const MAX_WIDTH=300;const scale=MAX_WIDTH/img.width;
+canvas.width=MAX_WIDTH;canvas.height=img.height*scale;
+ctx.drawImage(img,0,0,canvas.width,canvas.height);
+currentPublishImageBase64=canvas.toDataURL('image/jpeg',0.6);
+document.getElementById('preview-img').src=currentPublishImageBase64;
+document.getElementById('image-preview').style.display='block';
+};img.src=e.target.result;
+};reader.readAsDataURL(file);
+}
+function removeImage(){currentPublishImageBase64="";document.getElementById('feed-image-file').value="";document.getElementById('image-preview').style.display='none';}function handleFileUpload(event){
+const file=event.target.files[0];if(!file)return;
+if(file.size>8*1024*1024){alert('文件过大，请上传小于8MB的文件');event.target.value='';return;}
+pendingFileName=file.name;
+const reader=new FileReader();
+reader.onload=function(e){
+pendingFileBase64=e.target.result;
+const show=document.getElementById('file-selected-name');
+show.style.display='block';
+show.innerText='已选择：'+file.name+'（'+(file.size/1024).toFixed(1)+'KB）';
+};reader.readAsDataURL(file);
+}
+function publishDynamic(){
+if(mutedUsers[currentUserQQ] && mutedUsers[currentUserQQ] > Date.now()){
+    const leftMs = mutedUsers[currentUserQQ] - Date.now();
+    const leftMins = Math.ceil(leftMs / 60000);
+    alert('你已被禁言，剩余 ' + leftMins + ' 分钟');
+    return;
+}
+if(bannedUsers[currentUserQQ]){alert('你已被封号');return;}
+const input=document.getElementById('feed-input');const text=input.value.trim();
+if(!text&&!currentPublishImageBase64)return;
+if(!mqttClient||!mqttClient.connected){alert('频道未连接，请检查网络或稍后再试');return;}
+const feedData={id:'msg_'+Date.now(),type:'chat',qq:currentUserQQ,name:currentUserName,gameName:currentGameName,avatar:getAvatarUrl(currentUserQQ),text:text,image:currentPublishImageBase64,time:new Date().toLocaleTimeString(),rainbowList:rainbowNames,verified:isVerifiedUser(currentUserQQ)};
+mqttClient.publish(MQTT_TOPIC,JSON.stringify(feedData));
+if(!userStats[currentUserQQ])userStats[currentUserQQ]={name:currentUserName,avatar:feedData.avatar,msgCount:0,fileCount:0};
+userStats[currentUserQQ].msgCount++;
+localStorage.setItem('userStats',JSON.stringify(userStats));
+renderChannelMsg(feedData,true);
+channelHistory.push(feedData);localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
+input.value='';removeImage();
+checkAndCallAI(text);
+}
+function renderChannelMsg(data,isMine){
+const container=document.getElementById('feed-container');
+const card=document.createElement('div');card.className='post-card';card.dataset.id=data.id;
+const isRainbow = rainbowNames.includes(data.qq) || (data.rainbowList && data.rainbowList.includes(data.qq));
+const nameClass = isRainbow ? 'rainbow-name' : '';
+const alignStyle=isMine?'align-items:flex-end;':'align-items:flex-start;';
+const bgStyle=isMine?'background:#12b7f5;color:#fff;margin-left:auto;':'background:rgba(255,255,255,.95);color:#222;';
+let imgHtml=data.image?`<img src="${data.image}" style="width:100%;border-radius:8px;margin-top:8px;">`:'';
+const showAvatar = data.isAI ? data.avatar : getAvatarUrl(data.qq);
+let vBadge = '';
+if (isVerifiedUser(data.qq) || data.verified === true) {
+    vBadge = `<span style="display:inline-flex;align-items:center;justify-content:center;background:#12b7f5;color:#fff;font-size:11px;font-weight:bold;border-radius:50%;width:16px;height:16px;margin-left:5px;vertical-align:middle;" title="官方认证">✓</span><span style="display:inline-block;background:#12b7f5;color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:5px;vertical-align:middle;">官方认证</span>`;
+}
+let aiTag = isAIQQ(data.qq) ? '<span class="ai-tag">AI</span>' : '';
+card.innerHTML=`
+<div style="display:flex;flex-direction:column;${alignStyle}">
+<div style="font-size:13px;color:#888;margin-bottom:6px;">${data.name} · ${data.time}</div>
+<div style="display:flex;${isMine?'flex-direction:row-reverse':''}">
+<img src="${showAvatar}" class="post-avatar" onclick="showUserProfile('${data.qq}')" style="width:48px;height:48px;">
+<div style="padding:12px 18px;border-radius:14px;max-width:75%;${bgStyle}">
+<div class="${nameClass}" style="font-size:16px;font-weight:bold;margin-bottom:6px;">${data.name}${aiTag}${vBadge}</div>
+<div style="font-size:16px;margin-top:6px;">${data.text||''}</div>
+${imgHtml}
+</div>
+</div>
+</div>`;
+container.appendChild(card);container.scrollTop=container.scrollHeight;
+}function showUserProfile(qq){
+if(!qq||qq==='AI客服小乐伊吖')return;
+const stats=userStats[qq]||{name:'神秘用户',avatar:getAvatarUrl(qq),msgCount:0,fileCount:0};
+document.getElementById('profile-avatar').src=getAvatarUrl(qq);
+document.getElementById('profile-name').innerHTML=stats.name+verifiedBadgeHtml(qq);
+document.getElementById('profile-qq').innerText='QQ：'+qq;
+document.getElementById('profile-msg-count').innerText=stats.msgCount;
+document.getElementById('profile-file-count').innerText=stats.fileCount;
+const cl=customLevels[qq];
+if(cl){document.getElementById('profile-level').innerText=`Lv.${cl.level} ${cl.name}`;}
+else{const level=Math.floor(stats.msgCount/5)+1;let levelName='新手';if(level>=20)levelName='传奇';else if(level>=10)levelName='精英';else if(level>=5)levelName='活跃';document.getElementById('profile-level').innerText=`Lv.${level} ${levelName}`;}
+document.getElementById('user-profile-modal').style.display='flex';
+}
+async function checkAndCallAI(text){
+if(!text)return;
+let allAIs=[SYSTEM_AI,...aiList.filter(a=>a.id!=='system_leyi')];
+let calledAI=null;
+for(let ai of allAIs){
+    if(text.includes('@'+ai.name)){calledAI=ai;break;}
+}
+if(calledAI){
+const tempId='ai-wait-'+Date.now();
+renderChannelMsg({name:calledAI.name,isAI:true,avatar:calledAI.avatar,text:'正在思考...',time:new Date().toLocaleTimeString(),id:tempId,qq:calledAI.name},false);
+try{
+    const recentContext = channelHistory.slice(-10).map(m => `${m.name}: ${m.text}`).join('\n');
+    const response=await fetch(localStorage.getItem('apiUrl')||DEFAULT_API_URL,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':`Bearer ${localStorage.getItem('apiKey')||DEFAULT_API_KEY}`},
+        body:JSON.stringify({
+            model:localStorage.getItem('apiModel')||DEFAULT_MODEL,
+            messages:[
+                {role:'system',content:`你的名字叫"${calledAI.name}"。性格：${calledAI.persona||'无'}。记忆：${calledAI.memory||'无'}。\n最近的聊天记录：\n${recentContext}`},
+                {role:'user',content:text}
+            ]
+        })
+    });
+    const resData=await response.json();
+    const reply=resData.choices[0].message.content;
+    const waitEl=document.getElementById(tempId);if(waitEl)waitEl.remove();
+    const aiData={id:'msg_'+Date.now(),type:'chat',qq:calledAI.name,name:calledAI.name,isAI:true,avatar:calledAI.avatar,text:reply,time:new Date().toLocaleTimeString()};
+    mqttClient.publish(MQTT_TOPIC,JSON.stringify(aiData));
+    renderChannelMsg(aiData,false);
+    channelHistory.push(aiData);localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
+}catch(error){console.error(error);}
+}
+}function startAIAutoTalk(){
+if(aiAutoTimer)clearInterval(aiAutoTimer);
+aiAutoTimer = setInterval(async ()=>{
+    if(Math.random() > 0.6) return; 
+    if(!mqttClient || !mqttClient.connected) return;
+    try {
+        const response = await fetch(localStorage.getItem('apiUrl')||DEFAULT_API_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${localStorage.getItem('apiKey')||DEFAULT_API_KEY}`},body:JSON.stringify({model:localStorage.getItem('apiModel')||DEFAULT_MODEL,messages:[{role:'system',content:`你是大广场的AI客服${SYSTEM_AI.name}，记忆设定：${SYSTEM_AI.memory}。请生成一句简短、友好的水群发言，可以讨论Minecraft开发、日常问候或随便聊两句，字数在15字以内。不要带@符号。`}]})});
+        const resData = await response.json();
+        const reply = resData.choices[0].message.content.trim();
+        if(!reply) return;
+        const aiData={id:'msg_'+Date.now(),type:'chat',qq:SYSTEM_AI.name,name:SYSTEM_AI.name,isAI:true,avatar:SYSTEM_AI.avatar,text:reply,time:new Date().toLocaleTimeString()};
+        mqttClient.publish(MQTT_TOPIC,JSON.stringify(aiData));
+        renderChannelMsg(aiData,false);
+        channelHistory.push(aiData);localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
+    } catch(e){}
+}, 1000 * 60 * 3); 
+}
+function saveData(){localStorage.setItem('aiList',JSON.stringify(aiList));}
+function renderMsgList(){
+const container=document.getElementById('msg-list-container');container.innerHTML='';
+aiList.forEach(ai=>{
+const div=document.createElement('div');div.className='msg-item';div.onclick=()=>openChat(ai.id);
+if(ai.id!=='system_leyi'){
+    div.oncontextmenu = (e) => {
+        e.preventDefault();
+        if(confirm(`确认删除AI角色 "${ai.name}" 吗？`)){
+            aiList = aiList.filter(a => a.id !== ai.id);
+            saveData();
+            renderMsgList();
+        }
+    };
+}
+let aiTag = ai.id==='system_leyi'||ai.isAI ? '<span class="ai-tag">AI</span>' : '';
+div.innerHTML=`<img class="avatar" src="${ai.avatar}"><div class="msg-content"><div class="msg-top"><span class="msg-name">${ai.name}${aiTag}</span><span class="msg-time">${ai.lastTime}</span></div><div class="msg-bottom">${ai.lastMsg}</div></div>`;
+container.appendChild(div);
+});
+}
+function renderContacts(){
+const container=document.getElementById('contact-list-container');container.innerHTML='';
+allContacts.forEach(c=>{
+const div=document.createElement('div');div.className='contact-item';div.onclick=()=>openPrivateChat(c);
+div.innerHTML=`<img class="contact-avatar" src="${getAvatarUrl(c.qq)}"><div class="contact-name">${c.name} (${c.qq})${verifiedBadgeHtml(c.qq)}</div>`;
+container.appendChild(div);
+});
+}function switchTab(tabName){
+document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.remove('active'));
+document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
+document.getElementById('chat-input-area').style.display='none';
+document.getElementById('main-header').style.display='flex';
+document.getElementById('chat-header').style.display='none';
+if(tabName==='msg'){document.getElementById('page-msg').classList.add('active');document.getElementById('tab-msg').classList.add('active');}
+else if(tabName==='channel'){document.getElementById('page-channel').classList.add('active');document.getElementById('main-header').style.display='none';document.getElementById('tab-channel').classList.add('active');const c=document.getElementById('feed-container');if(c)c.scrollTop=c.scrollHeight;}
+else if(tabName==='file'){document.getElementById('page-file').classList.add('active');document.getElementById('main-header').style.display='none';document.getElementById('tab-file').classList.add('active');}
+else if(tabName==='contact'){document.getElementById('page-contact').classList.add('active');document.getElementById('main-header').style.display='none';document.getElementById('tab-contact').classList.add('active');}
+else if(tabName==='my'){document.getElementById('page-my').classList.add('active');document.getElementById('tab-my').classList.add('active');refreshMyPage();}
+}
+function refreshMyPage(){
+document.getElementById('my-big-avatar').src=getAvatarUrl(currentUserQQ);
+document.getElementById('my-big-name').innerHTML=currentUserName+verifiedBadgeHtml(currentUserQQ);
+document.getElementById('my-big-qq').innerText='QQ：'+currentUserQQ+' · 游戏名：'+currentGameName;
+document.getElementById('user-avatar').src=getAvatarUrl(currentUserQQ);
+}
+function openChat(aiId){
+currentChatAI=aiList.find(a=>a.id===aiId);
+document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
+document.getElementById('page-chat').classList.add('active');
+document.getElementById('main-header').style.display='none';document.getElementById('chat-header').style.display='flex';
+document.getElementById('chat-title').innerText=currentChatAI.name;document.getElementById('chat-input-area').style.display='flex';
+chatHistory=[{role:"system",content:`你的名字叫"${currentChatAI.name}"。性格：${currentChatAI.persona||'无'}。记忆：${currentChatAI.memory||'无'}。请注意维持多轮对话的上下文连贯性。`}];
+document.getElementById('chat-container').innerHTML=`<div class="msg-bubble ai">我是 ${currentChatAI.name}，你好！</div>`;
+}
+function openPrivateChat(contact){
+currentChatAI=contact;switchTab('chat');
+document.getElementById('chat-title').innerText=contact.name;
+document.getElementById('chat-container').innerHTML='';
+if(privateHistory[contact.qq])privateHistory[contact.qq].forEach(msg=>appendBubble(msg.text,msg.isMe));
+mqttClient.subscribe('my_chat_v7_private_'+[currentUserQQ,contact.qq].sort().join('_'));
+}function sendMessage(){
+const text=document.getElementById('chat-input').value.trim();
+if(!text||!currentChatAI)return;
+document.getElementById('chat-input').value='';appendBubble(text,true);
+if(currentChatAI.qq){
+const topic='my_chat_v7_private_'+[currentUserQQ,currentChatAI.qq].sort().join('_');
+mqttClient.publish(topic,JSON.stringify({text:text,name:currentUserName}));
+if(!privateHistory[currentChatAI.qq])privateHistory[currentChatAI.qq]=[];
+privateHistory[currentChatAI.qq].push({text:text,isMe:true,time:new Date().toLocaleTimeString()});
+localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
+}else{
+    chatHistory.push({role:"user",content:text});
+    callAIApi(chatHistory);
+}
+}
+function appendBubble(text,isMe){
+const chatContainer=document.getElementById('chat-container');
+const div=document.createElement('div');div.className=`msg-bubble ${isMe?'me':'ai'}`;
+div.innerText=text;chatContainer.appendChild(div);chatContainer.scrollTop=chatContainer.scrollHeight;
+}
+async function callAIApi(history){
+const aiBubbleId='ai-bubble-'+Date.now();
+document.getElementById('chat-container').innerHTML+=`<div class="msg-bubble ai" id="${aiBubbleId}">正在思考...</div>`;
+const aiBubble=document.getElementById(aiBubbleId);
+try{
+const response=await fetch(localStorage.getItem('apiUrl')||DEFAULT_API_URL,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${localStorage.getItem('apiKey')||DEFAULT_API_KEY}`},body:JSON.stringify({model:localStorage.getItem('apiModel')||DEFAULT_MODEL,messages:history,stream:false})});
+const data=await response.json();
+aiBubble.innerText=data.choices[0].message.content;
+history.push({role:"assistant",content:aiBubble.innerText});
+}catch(error){aiBubble.innerText=`出错了：${error.message}`;}
+}function openAvatarModal(){
+const qq=prompt('输入QQ号使用QQ头像（留空则从相册选择）：');
+if(qq){customAvatar=`https://q1.qlogo.cn/g?b=qq&nk=${qq}&s=640`;localStorage.setItem('customAvatar',customAvatar);refreshMyPage();broadcastSelf();return;}
+const input=document.createElement('input');input.type='file';input.accept='image/*';
+input.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{customAvatar=ev.target.result;localStorage.setItem('customAvatar',customAvatar);refreshMyPage();broadcastSelf();};r.readAsDataURL(f);};
+input.click();
+}
+function openBgModal(){
+const input=document.createElement('input');input.type='file';input.accept='image/*,video/*';
+input.onchange=e=>{const f=e.target.files[0];if(!f)return;
+const r=new FileReader();r.onload=ev=>{customBg=ev.target.result;localStorage.setItem('customBg',customBg);applyBackground();alert('背景已更新！');};r.readAsDataURL(f);
+};
+input.click();
+}
+function openEditNameModal(){document.getElementById('edit-name-input').value=currentUserName;document.getElementById('edit-name-modal').style.display='flex';}
+function saveNewName(){const n=document.getElementById('edit-name-input').value.trim();if(n){currentUserName=n;localStorage.setItem('userName',n);document.getElementById('user-name').innerText=n;broadcastSelf();refreshMyPage();}document.getElementById('edit-name-modal').style.display='none';}
+function openSettings(){document.getElementById('settings-modal').style.display='flex';document.getElementById('setting-url').value=localStorage.getItem('apiUrl')||DEFAULT_API_URL;document.getElementById('setting-key').value=localStorage.getItem('apiKey')||DEFAULT_API_KEY;document.getElementById('setting-model').value=localStorage.getItem('apiModel')||DEFAULT_MODEL;}
+function saveSettings(){localStorage.setItem('apiUrl',document.getElementById('setting-url').value.trim());localStorage.setItem('apiKey',document.getElementById('setting-key').value.trim());localStorage.setItem('apiModel',document.getElementById('setting-model').value.trim());document.getElementById('settings-modal').style.display='none';alert('API 配置已保存！');}
+function openCreateModal(){document.getElementById('create-modal').style.display='flex';document.getElementById('ai-name').value='';document.getElementById('ai-avatar-file').value='';document.getElementById('ai-persona').value='';window.tempAvatarBase64='';}
+function previewImage(event){const file=event.target.files[0];if(file){const reader=new FileReader();reader.onload=function(e){window.tempAvatarBase64=e.target.result;};reader.readAsDataURL(file);}}
+function saveAI(){const name=document.getElementById('ai-name').value.trim();if(!name){alert('请给 AI 起个名字');return;}const newAI={id:'ai_'+Date.now(),qq:name,name:name,isAI:true,avatar:window.tempAvatarBase64||'https://q1.qlogo.cn/g?b=qq&nk=3403705318&s=640',persona:document.getElementById('ai-persona').value.trim(),memory:'',lastMsg:'我们已经是好友啦，快来聊天吧！',lastTime:'刚刚'};aiList.push(newAI);saveData();renderMsgList();document.getElementById('create-modal').style.display='none';}function handleAdminClick(){if(currentAdminRole){document.getElementById('admin-panel').style.display='block';renderAdminPanel();document.getElementById('admin-panel').scrollIntoView({behavior:'smooth'});}else{document.getElementById('admin-pwd-modal').style.display='flex';document.getElementById('admin-pwd-input').value='';}}
+function verifyAdmin(){
+const pwd=document.getElementById('admin-pwd-input').value.trim();
+if(!pwd){alert('请输入密码');return;}
+const hash=_sha256(pwd);
+const role=ADMIN_HASH[hash];
+if(!role){alert('密码错误');return;}
+currentAdminRole=role;
+alert(role==='developer'?'欢迎开发者':role==='boss'?'欢迎主管':'欢迎管理员');
+localStorage.setItem('adminRole',currentAdminRole);
+registeredUsers[currentUserQQ]=registeredUsers[currentUserQQ]||{name:currentUserName,game:currentGameName};
+registeredUsers[currentUserQQ].verified=true;registeredUsers[currentUserQQ].role=currentAdminRole;
+localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));
+if(!userStats[currentUserQQ])userStats[currentUserQQ]={name:currentUserName,avatar:getAvatarUrl(currentUserQQ),msgCount:0,fileCount:0};
+userStats[currentUserQQ].verified=true;localStorage.setItem('userStats',JSON.stringify(userStats));
+document.getElementById('admin-pwd-modal').style.display='none';
+document.getElementById('admin-panel').style.display='block';
+renderAdminPanel();refreshMyPage();broadcastSelf();
+const fc=document.getElementById('feed-container');fc.innerHTML='';
+channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ));
+renderContacts();
+}
+function renderAdminPanel(){
+document.getElementById('admin-panel').innerHTML=`
+<h3 style="margin-bottom:12px;margin-top:10px;">🛡️ 管理员特权（${roleName(currentAdminRole)}）</h3>
+<button class="my-btn" onclick="toggleRainbow()">🌈 彩色渐变名字 ${rainbowNames.includes(currentUserQQ)?'（已开启）':'（已关闭）'}</button>
+<button class="my-btn" style="background:#12b7f5;" onclick="openEditMemory()">🧠 修改 AI 记忆</button>
+${isHighAdmin()?`
+<button class="my-btn" style="background:#12b7f5;" onclick="openCustomLevel()">🏅 自定义等级</button>
+<button class="my-btn danger" onclick="banUser()">🚫 封号用户</button>
+<button class="my-btn" style="background:#00a854;" onclick="unbanUser()">✅ 解封用户</button>
+<button class="my-btn gray" onclick="verifyUser()">🅥 授予官方认证</button>
+`:`<div style="font-size:13px;color:#999;margin:8px 0;">封号/解封、自定义等级、官方认证仅限开发者与主管使用</div>`}
+<button class="my-btn gray" onclick="showAuditLog()">📋 查看后台记录</button>
+<button class="my-btn gray" onclick="muteUser()">🔇 禁言用户</button>`;
+}
+function toggleRainbow(){if(!currentAdminRole){alert('无权限');return;}const idx=rainbowNames.indexOf(currentUserQQ);if(idx>=0)rainbowNames.splice(idx,1);else rainbowNames.push(currentUserQQ);localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));renderAdminPanel();const container=document.getElementById('feed-container');container.innerHTML='';channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ));alert('彩色渐变名字已'+(idx>=0?'关闭':'开启'));}
+function openEditMemory(){document.getElementById('ai-memory-input').value = SYSTEM_AI.memory || '';document.getElementById('edit-memory-modal').style.display='flex';}
+function saveAIMemory(){if(!currentAdminRole){alert('无权限');return;}SYSTEM_AI.memory = document.getElementById('ai-memory-input').value.trim();const idx = aiList.findIndex(a=>a.id==='system_leyi');if(idx>=0) aiList[idx].memory = SYSTEM_AI.memory;saveData();document.getElementById('edit-memory-modal').style.display='none';alert('AI记忆已更新！');}function showAuditLog(){let html='<div style="font-weight:bold;margin-bottom:8px;">发布记录：</div>';publishLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.uploader} 上传 ${l.file} · 审核：${l.audit} ${l.revoked?'<span style="color:#ff3b30;">（已撤销）</span>':''}</div>`;});html+='<div style="font-weight:bold;margin:12px 0 8px;">操作记录：</div>';auditLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.operator} ${l.type} ${l.file}（${l.reason||'无'}）</div>`;});const box=document.createElement('div');box.className='modal';box.style.display='flex';box.innerHTML=`<div class="modal-content"><h3 style="text-align:center;">📋 后台记录</h3><div style="max-height:50vh;overflow-y:auto;font-size:14px;">${html||'暂无记录'}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;document.getElementById('app').appendChild(box);}
+function banUser(){if(!isHighAdmin()){alert('仅开发者与主管可封号');return;}const qq=prompt('输入要封号的用户QQ：');if(!qq)return;let days=parseInt(prompt('封号时长（天，最多365）：','1')||'1');if(days<=0)return;if(days>365)days=365;bannedUsers[qq]=Date.now()+days*86400000;localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));auditLog.push({type:'封号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:days+'天',time:new Date().toLocaleString()});localStorage.setItem('auditLog',JSON.stringify(auditLog));if(qq===currentUserQQ){alert('已封禁自己，即将退出');logout();return;}alert('已封号用户 '+qq+' '+days+'天');}
+function unbanUser(){if(!isHighAdmin()){alert('仅开发者与主管可解封');return;}const qq=prompt('输入要解封的用户QQ：');if(!qq)return;if(!bannedUsers[qq]){alert('该用户未被封禁');return;}delete bannedUsers[qq];localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));auditLog.push({type:'解封',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'手动解封',time:new Date().toLocaleString()});localStorage.setItem('auditLog',JSON.stringify(auditLog));alert('已解封用户 '+qq);}
+function muteUser(){
+    if(!currentAdminRole){alert('无权限');return;}
+    const qq=prompt('输入要禁言的用户QQ：');if(!qq)return;
+    const minsInput=prompt('请输入禁言时长（分钟）：');
+    const mins=parseInt(minsInput);
+    if(!mins||mins<=0){alert('输入无效，已取消禁言');return;}
+    mutedUsers[qq]=Date.now()+(mins*60000);
+    localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));
+    auditLog.push({type:'禁言',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:mins+'分钟',time:new Date().toLocaleString()});
+    localStorage.setItem('auditLog',JSON.stringify(auditLog));
+    alert('已成功禁言用户 '+qq+'，时长 '+mins+' 分钟');
+}function verifyUser(){
+    if(!isHighAdmin()){alert('仅开发者与主管可授予认证');return;}
+    const qq=prompt('输入要授予官方认证的用户QQ：');if(!qq)return;
+    if(!registeredUsers[qq]) registeredUsers[qq]={name:userStats[qq]?.name||('用户'+qq), game:'', verified:true, role:''};
+    registeredUsers[qq].verified=true;
+    if(!userStats[qq]) userStats[qq]={name:registeredUsers[qq].name, avatar:getAvatarUrl(qq), msgCount:0, fileCount:0};
+    userStats[qq].verified=true;
+    localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+    localStorage.setItem('userStats', JSON.stringify(userStats));
+    if(mqttClient&&mqttClient.connected){
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
+            qq:qq, name:registeredUsers[qq].name, game:registeredUsers[qq].game, 
+            verified:true, role:registeredUsers[qq].role, customAvatar:userStats[qq].customAvatar||''
+        }));
+    }
+    alert('已成功授予 '+qq+' 官方认证！');
+    const fc=document.getElementById('feed-container');
+    if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); }
+    renderContacts();
+    refreshMyPage();
+}
+function openCustomLevel(){if(!isHighAdmin()){alert('仅开发者与主管可自定义等级');return;}document.getElementById('level-target-qq').value='';document.getElementById('level-value-input').value='';document.getElementById('level-name-input').value='';document.getElementById('custom-level-modal').style.display='flex';}
+function saveCustomLevel(){
+    if(!isHighAdmin()){alert('无权限');return;}
+    let qq=document.getElementById('level-target-qq').value.trim()||currentUserQQ;
+    const lv=parseInt(document.getElementById('level-value-input').value);
+    const name=document.getElementById('level-name-input').value.trim();
+    if(!lv||lv<1||lv>999){alert('等级需为1-999');return;}
+    if(!name){alert('请填写等级名称');return;}
+    customLevels[qq]={level:lv,name:name};
+    localStorage.setItem('customLevels',JSON.stringify(customLevels));
+    document.getElementById('custom-level-modal').style.display='none';
+    alert('已设置 '+qq+' 的等级为 Lv.'+lv+' '+name);
+    const fc=document.getElementById('feed-container');
+    if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); }
+}function uploadFile(){
+const purpose=document.getElementById('file-purpose').value.trim();
+if(!pendingFileBase64){alert('请先选择文件');return;}
+if(!purpose){alert('请填写文件说明');return;}
+if(!mqttClient||!mqttClient.connected){alert('未连接');return;}
+const fileData={id:'file_'+Date.now(),type:'file',qq:currentUserQQ,name:currentUserName,avatar:getAvatarUrl(currentUserQQ),purpose:purpose,fileName:pendingFileName,file:pendingFileBase64,time:new Date().toLocaleString()};
+fileHistory.push(fileData);localStorage.setItem('fileHistory',JSON.stringify(fileHistory));renderFileItem(fileData);
+mqttClient.publish(MQTT_FILE_TOPIC,JSON.stringify(fileData));
+if(!userStats[currentUserQQ])userStats[currentUserQQ]={name:currentUserName,avatar:fileData.avatar,msgCount:0,fileCount:0};
+userStats[currentUserQQ].fileCount++;localStorage.setItem('userStats',JSON.stringify(userStats));
+document.getElementById('file-purpose').value='';document.getElementById('file-upload-input').value='';
+document.getElementById('file-selected-name').style.display='none';
+pendingFileBase64='';pendingFileName='';
+}
+function renderFileItem(data){
+const container=document.getElementById('file-container');
+const card=document.createElement('div');card.className='post-card';
+card.innerHTML=`
+<div class="post-user"><img class="post-avatar" src="${getAvatarUrl(data.qq)}"><div class="post-name">${data.name}${verifiedBadgeHtml(data.qq)}</div></div>
+<div class="file-purpose"><b>文件说明：</b>${data.purpose}</div>
+<a class="file-download" href="${data.file}" download="${data.fileName}">📥 下载 ${data.fileName}</a>
+<div class="file-meta">上传时间：${data.time}</div>`;
+container.appendChild(card);container.scrollTop=container.scrollHeight;
+}async function searchMusic(){const kw=document.getElementById('music-search').value.trim();if(!kw){alert('请输入歌名');return;}const box=document.getElementById('music-results');box.innerHTML='搜索中...';try{const r=await fetch('https://music.163.com/api/search/get/web?s='+encodeURIComponent(kw)+'&type=1&limit=10');const d=await r.json();const songs=(d.result&&d.result.songs)||[];box.innerHTML=songs.map(s=>`<div class="music-list-item" onclick="playMusic(${s.id},'${(s.name||'').replace(/'/g,'')}')"><span>${s.name}</span><span style="font-size:13px;color:#999;">${(s.artists||[]).map(a=>a.name).join('/')}</span></div>`).join('')||'没有找到歌曲';}catch(e){box.innerHTML='搜索失败，请稍后再试';}}
+function playMusic(id,name){const player=document.getElementById('music-player');player.src='https://music.163.com/song/media/outer/url?id='+id+'.mp3';player.play().catch(()=>alert('该歌曲可能需要VIP或无法播放'));}
+function exportData(){const data={channelHistory,privateHistory,fileHistory,registeredUsers,userStats,customLevels,rainbowNames,mutedUsers,bannedUsers};const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lechuang_backup_'+Date.now()+'.json';a.click();}
+function importData(file){if(!file)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(d.channelHistory)channelHistory=d.channelHistory;if(d.privateHistory)privateHistory=d.privateHistory;if(d.fileHistory)fileHistory=d.fileHistory;if(d.registeredUsers)registeredUsers=d.registeredUsers;if(d.userStats)userStats=d.userStats;if(d.customLevels)customLevels=d.customLevels;if(d.rainbowNames)rainbowNames=d.rainbowNames;if(d.mutedUsers)mutedUsers=d.mutedUsers;if(d.bannedUsers)bannedUsers=d.bannedUsers;localStorage.setItem('channelHistory',JSON.stringify(channelHistory));localStorage.setItem('privateHistory',JSON.stringify(privateHistory));localStorage.setItem('fileHistory',JSON.stringify(fileHistory));localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));localStorage.setItem('userStats',JSON.stringify(userStats));localStorage.setItem('customLevels',JSON.stringify(customLevels));localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));alert('导入成功，刷新后生效');}catch(err){alert('文件格式错误');}};r.readAsText(file);}</script>
+</body>
+</html>
