@@ -291,7 +291,7 @@ const DEFAULT_API_URL='https://api.agnes-ai.cn/v1/chat/completions';
 const DEFAULT_API_KEY='sk-SPmzurfki9oEyLefMEWUhoEDLTP3lcBXLEZdiKEXKoAeO1az';
 const DEFAULT_MODEL='agnes-2.5-flash';
 
-
+// 🔴 这里已替换为你自己的 EMQX Cloud 专属地址
 const MQTT_SERVERS=[{url:'wss://bf6f6601.ala.cn-hangzhou.emqxsl.cn:8084/mqtt'}];
 const MQTT_TOPIC='my_ai_chat_app_channel_v5';
 const MQTT_USERS_TOPIC='my_chat_v7_users';
@@ -532,14 +532,14 @@ const server=MQTT_SERVERS[currentServerIndex];
 statusEl.innerText='连接中...';statusEl.style.background='#eee';
 const clientId='web_'+Math.random().toString(16).substr(2,8);
 try{
-    
+    // 🔴 这里填入了你创建的 admin 账号和密码
     mqttClient=mqtt.connect(server.url,{
         clientId:clientId,
         keepalive:60,
         clean:true,
         connectTimeout:5000,
-        username: 'admin',     // 你的 EM
-        password: '123456'     // ⚠️ 
+        username: 'admin',     // 你的 EMQX 用户名
+        password: '123456'     // ⚠️ 请务必修改为你真实的密码！
     });
 }catch(e){tryNextServer();return;}
 mqttClient.on('connect',()=>{
@@ -574,7 +574,9 @@ if(data.qq!==currentUserQQ){
         userStats[data.qq].customAvatar=data.customAvatar;
         localStorage.setItem('userStats',JSON.stringify(userStats));
     }
+    // 强制把在线广播的人加进联系人，并刷新页面
     addFriendIfAbsent({qq:data.qq,name:data.name,avatar:getAvatarUrl(data.qq)});
+    renderContacts(); 
 }
 }else if(topic===MQTT_FILE_TOPIC){
 if(data.qq===currentUserQQ)return;
@@ -772,7 +774,6 @@ container.appendChild(div);
 });
 }
 
-// 渲染联系人列表（带搜索过滤功能 + 等级显示）
 function renderContacts(){
     const container=document.getElementById('contact-list-container');
     container.innerHTML='';
