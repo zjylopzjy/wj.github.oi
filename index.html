@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>乐创盟工作室官网</title>
+<title>乐创盟工作室官网 - 电脑版</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -296,7 +296,6 @@ const MQTT_SERVERS=[{url:'wss://bf6f6601.ala.cn-hangzhou.emqxsl.cn:8084/mqtt'}];
 const MQTT_TOPIC='my_ai_chat_app_channel_v5';
 const MQTT_USERS_TOPIC='my_chat_v7_users';
 const MQTT_FILE_TOPIC='my_chat_v7_files';
-const MQTT_ADMIN_TOPIC='my_chat_v7_admin_actions'; // 用于同步管理员操作
 const HIGH_ADMIN_ROLES=['developer','boss'];let currentUserQQ=localStorage.getItem('userQQ')||'';
 let currentUserName=localStorage.getItem('userName')||'用户';
 let currentGameName=localStorage.getItem('gameName')||'';
@@ -547,7 +546,6 @@ statusEl.innerText='已连接';statusEl.style.background='#d4edda';statusEl.styl
 mqttClient.subscribe(MQTT_TOPIC);
 mqttClient.subscribe(MQTT_USERS_TOPIC);
 mqttClient.subscribe(MQTT_FILE_TOPIC);
-mqttClient.subscribe(MQTT_ADMIN_TOPIC); // 订阅管理员操作广播
 mqttClient.subscribe('my_chat_v7_private_');
 startHeartbeat();broadcastSelf();
 });
@@ -565,7 +563,51 @@ if(channelHistory.length>100)channelHistory.shift();
 localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
 }
 }else if(topic===MQTT_USERS_TOPIC){
-if(data.qq!==currentUserQQ){
+if(data.type === 'admin_action') {
+    // 🔴 同步封号/禁言/剥夺特权等管理操作
+    if(data.action === 'ban' || data.action === 'unban') {
+        if(data.action === 'ban') bannedUsers[data.target] = Date.now() + 999999999; // 大致永久
+        else delete bannedUsers[data.target];
+        localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+        if(data.target === currentUserQQ) {
+            if(data.action === 'ban') {
+                alert('您已被管理员封号，即将退出！');
+                logout();
+            }
+        }
+    }
+    if(data.action === 'mute' || data.action === 'unmute') {
+        if(data.action === 'mute') mutedUsers[data.target] = data.endTime;
+        else delete mutedUsers[data.target];
+        localStorage.setItem('mutedUsers', JSON.stringify(mutedUsers));
+        if(data.target === currentUserQQ) {
+            if(data.action === 'mute') alert('您已被管理员禁言 ' + Math.ceil((data.endTime-Date.now())/60000) + ' 分钟');
+            else alert('您已被管理员解除禁言');
+        }
+    }
+    if(data.action === 'revoke_role') {
+        if(registeredUsers[data.target]) registeredUsers[data.target].role = '';
+        if(userStats[data.target]) userStats[data.target].verified = false;
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+        localStorage.setItem('userStats', JSON.stringify(userStats));
+        if(data.target === currentUserQQ) {
+            currentAdminRole = null;
+            localStorage.removeItem('adminRole');
+            document.getElementById('admin-panel').style.display='none';
+            alert('您的特权已被剥夺！');
+            location.reload();
+        }
+    }
+    if(data.action === 'verify') {
+        if(!registeredUsers[data.target]) registeredUsers[data.target] = {name: data.name, game:'', role:''};
+        registeredUsers[data.target].verified = true;
+        if(!userStats[data.target]) userStats[data.target] = {name: data.name, avatar:getAvatarUrl(data.target), msgCount:0, fileCount:0};
+        userStats[data.target].verified = true;
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+        localStorage.setItem('userStats', JSON.stringify(userStats));
+    }
+}
+if(data.qq && data.qq!==currentUserQQ){
     if(!registeredUsers[data.qq]){registeredUsers[data.qq]={name:data.name,game:data.game||'',verified:!!data.verified,role:data.role||''};}
     else{registeredUsers[data.qq].name=data.name;registeredUsers[data.qq].game=data.game||registeredUsers[data.qq].game;if(data.verified)registeredUsers[data.qq].verified=true;if(data.role)registeredUsers[data.qq].role=data.role;}
     localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));
@@ -578,27 +620,23 @@ if(data.qq!==currentUserQQ){
     addFriendIfAbsent({qq:data.qq,name:data.name,avatar:getAvatarUrl(data.qq)});
     renderContacts(); 
 }
-}else if(topic === MQTT_ADMIN_TOPIC){
-    // 接收并同步管理员操作（禁言等）
-    if(data.type === 'mute'){
-        mutedUsers[data.qq] = data.endTime;
-        localStorage.setItem('mutedUsers', JSON.stringify(mutedUsers));
-        if(data.qq === currentUserQQ) {
-            alert('你已被管理员禁言，无法发送消息');
-        }
-    }
 }else if(topic===MQTT_FILE_TOPIC){
 if(data.qq===currentUserQQ)return;
 if(!fileHistory.find(f=>f.id===data.id)){fileHistory.push(data);localStorage.setItem('fileHistory',JSON.stringify(fileHistory));renderFileItem(data);}
 }else if(topic.startsWith('my_chat_v7_private_')){
+// 🔴 修复私聊弹窗乱蹦问题
 const ids=topic.split('_');
 const qq1=ids[ids.length-2];
 const qq2=ids[ids.length-1];
 if(qq1 !== currentUserQQ && qq2 !== currentUserQQ) return;
+
 const senderQQ = qq2 === currentUserQQ ? qq1 : qq2;
+
 if(!privateHistory[senderQQ])privateHistory[senderQQ]=[];
 privateHistory[senderQQ].push({text:data.text,isMe:false,time:new Date().toLocaleTimeString()});
 localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
+
+// 仅仅当当前打开的窗口就是发送者时，才贴气泡
 if(currentChatAI && currentChatAI.qq === senderQQ){
     appendBubble(data.text,false);
 }
@@ -976,6 +1014,7 @@ html += `
 <button class="my-btn gray" onclick="showAuditLog()">📋 查看后台记录</button>
 <button class="my-btn gray" onclick="showAllUsers()">👥 查看所有注册信息</button>
 <button class="my-btn gray" onclick="muteUser()">🔇 禁言用户</button>
+<button class="my-btn" style="background:#f39c12;" onclick="unmuteUser()">🔊 解除禁言</button>
 `;
 
 document.getElementById('admin-panel').innerHTML = html;
@@ -1041,12 +1080,9 @@ function revokeAdminPrivilege() {
         
         if(mqttClient && mqttClient.connected) {
             mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
-                qq: qq, 
-                name: registeredUsers[qq].name, 
-                game: registeredUsers[qq].game || '', 
-                verified: false, 
-                role: '', 
-                customAvatar: userStats[qq]?.customAvatar || ''
+                type: 'admin_action',
+                action: 'revoke_role',
+                target: qq
             }));
         }
         
@@ -1100,8 +1136,9 @@ function revokeUser(){
     localStorage.setItem('userStats', JSON.stringify(userStats));
     if(mqttClient&&mqttClient.connected){
         mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
-            qq:qq, name:registeredUsers[qq].name, game:registeredUsers[qq].game||'', 
-            verified:false, role:'', customAvatar:userStats[qq]?.customAvatar||''
+            type: 'admin_action',
+            action: 'revoke_role', // 借用 revoke_role 清除认证
+            target: qq
         }));
     }
     alert('已解除 '+qq+' 的官方认证');
@@ -1114,8 +1151,38 @@ function revokeUser(){
 function toggleRainbow(){if(!currentAdminRole){alert('无权限');return;}const idx=rainbowNames.indexOf(currentUserQQ);if(idx>=0)rainbowNames.splice(idx,1);else rainbowNames.push(currentUserQQ);localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));renderAdminPanel();const container=document.getElementById('feed-container');container.innerHTML='';channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ));alert('彩色渐变名字已'+(idx>=0?'关闭':'开启'));}
 function openEditMemory(){document.getElementById('ai-memory-input').value = SYSTEM_AI.memory || '';document.getElementById('edit-memory-modal').style.display='flex';}
 function saveAIMemory(){if(!currentAdminRole){alert('无权限');return;}SYSTEM_AI.memory = document.getElementById('ai-memory-input').value.trim();const idx = aiList.findIndex(a=>a.id==='system_leyi');if(idx>=0) aiList[idx].memory = SYSTEM_AI.memory;saveData();document.getElementById('edit-memory-modal').style.display='none';alert('AI记忆已更新！');}function showAuditLog(){let html='<div style="font-weight:bold;margin-bottom:8px;">发布记录：</div>';publishLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.uploader} 上传 ${l.file} · 审核：${l.audit} ${l.revoked?'<span style="color:#ff3b30;">（已撤销）</span>':''}</div>`;});html+='<div style="font-weight:bold;margin:12px 0 8px;">操作记录：</div>';auditLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.operator} ${l.type} ${l.file}（${l.reason||'无'}）</div>`;});const box=document.createElement('div');box.className='modal';box.style.display='flex';box.innerHTML=`<div class="modal-content"><h3 style="text-align:center;">📋 后台记录</h3><div style="max-height:50vh;overflow-y:auto;font-size:14px;">${html||'暂无记录'}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;document.getElementById('app').appendChild(box);}
-function banUser(){if(!isHighAdmin()){alert('仅开发者与主管可封号');return;}const qq=prompt('输入要封号的用户QQ：');if(!qq)return;let days=parseInt(prompt('封号时长（天，最多365）：','1')||'1');if(days<=0)return;if(days>365)days=365;bannedUsers[qq]=Date.now()+days*86400000;localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));auditLog.push({type:'封号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:days+'天',time:new Date().toLocaleString()});localStorage.setItem('auditLog',JSON.stringify(auditLog));if(qq===currentUserQQ){alert('已封禁自己，即将退出');logout();return;}alert('已封号用户 '+qq+' '+days+'天');}
-function unbanUser(){if(!isHighAdmin()){alert('仅开发者与主管可解封');return;}const qq=prompt('输入要解封的用户QQ：');if(!qq)return;if(!bannedUsers[qq]){alert('该用户未被封禁');return;}delete bannedUsers[qq];localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));auditLog.push({type:'解封',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'手动解封',time:new Date().toLocaleString()});localStorage.setItem('auditLog',JSON.stringify(auditLog));alert('已解封用户 '+qq);}
+function banUser(){
+    if(!isHighAdmin()){alert('仅开发者与主管可封号');return;}
+    const qq=prompt('输入要封号的用户QQ：');if(!qq)return;
+    let days=parseInt(prompt('封号时长（天，最多365）：','1')||'1');
+    if(days<=0)return;if(days>365)days=365;
+    bannedUsers[qq]=Date.now()+days*86400000;
+    localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));
+    
+    if(mqttClient && mqttClient.connected){
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: qq }));
+    }
+    
+    auditLog.push({type:'封号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:days+'天',time:new Date().toLocaleString()});
+    localStorage.setItem('auditLog',JSON.stringify(auditLog));
+    if(qq===currentUserQQ){alert('已封禁自己，即将退出');logout();return;}
+    alert('已封号用户 '+qq+' '+days+'天');
+}
+function unbanUser(){
+    if(!isHighAdmin()){alert('仅开发者与主管可解封');return;}
+    const qq=prompt('输入要解封的用户QQ：');if(!qq)return;
+    if(!bannedUsers[qq]){alert('该用户未被封禁');return;}
+    delete bannedUsers[qq];
+    localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));
+    
+    if(mqttClient && mqttClient.connected){
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'unban', target: qq }));
+    }
+    
+    auditLog.push({type:'解封',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'手动解封',time:new Date().toLocaleString()});
+    localStorage.setItem('auditLog',JSON.stringify(auditLog));
+    alert('已解封用户 '+qq);
+}
 function muteUser(){
     if(!currentAdminRole){alert('无权限');return;}
     const qq=prompt('输入要禁言的用户QQ：');if(!qq)return;
@@ -1126,19 +1193,30 @@ function muteUser(){
     mutedUsers[qq]=endTime;
     localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));
     
-    // 🔴 将禁言信息广播给所有人
-    if(mqttClient && mqttClient.connected) {
-        mqttClient.publish(MQTT_ADMIN_TOPIC, JSON.stringify({
-            type: 'mute',
-            qq: qq,
-            endTime: endTime
-        }));
+    if(mqttClient && mqttClient.connected){
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'mute', target: qq, endTime: endTime }));
     }
     
     auditLog.push({type:'禁言',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:mins+'分钟',time:new Date().toLocaleString()});
     localStorage.setItem('auditLog',JSON.stringify(auditLog));
     alert('已成功禁言用户 '+qq+'，时长 '+mins+' 分钟');
-}function verifyUser(){
+}
+function unmuteUser(){
+    if(!currentAdminRole){alert('无权限');return;}
+    const qq=prompt('输入要解除禁言的用户QQ：');if(!qq)return;
+    if(!mutedUsers[qq]){alert('该用户未被禁言');return;}
+    delete mutedUsers[qq];
+    localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));
+    
+    if(mqttClient && mqttClient.connected){
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'unmute', target: qq }));
+    }
+    
+    auditLog.push({type:'解除禁言',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'手动解除',time:new Date().toLocaleString()});
+    localStorage.setItem('auditLog',JSON.stringify(auditLog));
+    alert('已解除用户 '+qq+' 的禁言');
+}
+function verifyUser(){
     if(!isHighAdmin()){alert('仅开发者与主管可授予认证');return;}
     const qq=prompt('输入要授予官方认证的用户QQ：');if(!qq)return;
     if(!registeredUsers[qq]) registeredUsers[qq]={name:userStats[qq]?.name||('用户'+qq), game:'', verified:true, role:''};
@@ -1149,8 +1227,10 @@ function muteUser(){
     localStorage.setItem('userStats', JSON.stringify(userStats));
     if(mqttClient&&mqttClient.connected){
         mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
-            qq:qq, name:registeredUsers[qq].name, game:registeredUsers[qq].game, 
-            verified:true, role:registeredUsers[qq].role, customAvatar:userStats[qq].customAvatar||''
+            type: 'admin_action',
+            action: 'verify',
+            target: qq,
+            name: registeredUsers[qq].name
         }));
     }
     alert('已成功授予 '+qq+' 官方认证！');
