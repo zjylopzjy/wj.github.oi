@@ -399,9 +399,9 @@ function _sha256(ascii) {
 }
 
 const ADMIN_HASH = {
-  '38740ce44438483f20b1cd670ed3c7fcb08a4158a8d8ac165795d311026836e7': 'developer',
-  '227747295f34a2459a71402c5cffc9e3e2f494869712bacef72ff92facfc3a64': 'boss',
-  'd3c96c0562d1a93de675812c955afd0bdf16a0c6d59e0bd850a2739cb5ad4d3a': 'admin'
+  '20d50b8387cbea5f5e11a2484bf51e26a4b09c8517cc951dc225aa6a25f4ee2e': 'developer',
+  '97a20674b052c146dd1d6e2d9fc3b5f8ac037798e7e0e46ca2ad909d0ecda3e2': 'boss',
+  '0e7a1f81e51a8f53bcbdbafda357fcde51ae56322c7802faf7a03a9ff9dc8880': 'admin'
 };
 
 async function sha256(str) {
@@ -471,7 +471,13 @@ userStats[qq].verified=!!oldRec.verified;
 localStorage.setItem('userStats',JSON.stringify(userStats));
 showMainInterface();
 }
-function logout(){if(confirm('确认退出登录？')){localStorage.removeItem('userQQ');location.reload();}}
+function logout(){
+    if(confirm('确认退出登录？')){
+        localStorage.removeItem('userQQ');
+        localStorage.removeItem('adminRole');
+        location.reload();
+    }
+}
 function showMainInterface(){
 document.getElementById('login-page').style.display='none';
 document.getElementById('user-name').innerText=currentUserName;
@@ -858,13 +864,55 @@ ${isHighAdmin()?`
 <button class="my-btn danger" onclick="banUser()">🚫 封号用户</button>
 <button class="my-btn" style="background:#00a854;" onclick="unbanUser()">✅ 解封用户</button>
 <button class="my-btn gray" onclick="verifyUser()">🅥 授予官方认证</button>
+<button class="my-btn gray" onclick="revokeUser()">❌ 解除官方认证</button>
 `:`<div style="font-size:13px;color:#999;margin:8px 0;">封号/解封、自定义等级、官方认证仅限开发者与主管使用</div>`}
 <button class="my-btn gray" onclick="showAuditLog()">📋 查看后台记录</button>
+<button class="my-btn gray" onclick="showAllUsers()">👥 查看所有注册信息</button>
 <button class="my-btn gray" onclick="muteUser()">🔇 禁言用户</button>`;
 }
 function toggleRainbow(){if(!currentAdminRole){alert('无权限');return;}const idx=rainbowNames.indexOf(currentUserQQ);if(idx>=0)rainbowNames.splice(idx,1);else rainbowNames.push(currentUserQQ);localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));renderAdminPanel();const container=document.getElementById('feed-container');container.innerHTML='';channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ));alert('彩色渐变名字已'+(idx>=0?'关闭':'开启'));}
 function openEditMemory(){document.getElementById('ai-memory-input').value = SYSTEM_AI.memory || '';document.getElementById('edit-memory-modal').style.display='flex';}
 function saveAIMemory(){if(!currentAdminRole){alert('无权限');return;}SYSTEM_AI.memory = document.getElementById('ai-memory-input').value.trim();const idx = aiList.findIndex(a=>a.id==='system_leyi');if(idx>=0) aiList[idx].memory = SYSTEM_AI.memory;saveData();document.getElementById('edit-memory-modal').style.display='none';alert('AI记忆已更新！');}function showAuditLog(){let html='<div style="font-weight:bold;margin-bottom:8px;">发布记录：</div>';publishLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.uploader} 上传 ${l.file} · 审核：${l.audit} ${l.revoked?'<span style="color:#ff3b30;">（已撤销）</span>':''}</div>`;});html+='<div style="font-weight:bold;margin:12px 0 8px;">操作记录：</div>';auditLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.operator} ${l.type} ${l.file}（${l.reason||'无'}）</div>`;});const box=document.createElement('div');box.className='modal';box.style.display='flex';box.innerHTML=`<div class="modal-content"><h3 style="text-align:center;">📋 后台记录</h3><div style="max-height:50vh;overflow-y:auto;font-size:14px;">${html||'暂无记录'}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;document.getElementById('app').appendChild(box);}
+
+function showAllUsers(){
+    let html = '<table style="width:100%;border-collapse:collapse;font-size:14px;text-align:left;">';
+    html += '<tr style="border-bottom:2px solid #eee;background:#f9f9f9;"><th style="padding:8px;">QQ号</th><th style="padding:8px;">账号显示名称</th></tr>';
+    const qqs = Object.keys(registeredUsers);
+    if(qqs.length === 0) {
+        html += '<tr><td colspan="2" style="padding:15px;text-align:center;color:#999;">暂无注册数据</td></tr>';
+    } else {
+        qqs.forEach(qq => {
+            const name = registeredUsers[qq].name || '未知名称';
+            html += `<tr style="border-bottom:1px solid #f0f0f0;"><td style="padding:8px;">${qq}</td><td style="padding:8px;">${name}</td></tr>`;
+        });
+    }
+    html += '</table>';
+    const box = document.createElement('div'); box.className = 'modal'; box.style.display = 'flex';
+    box.innerHTML = `<div class="modal-content"><h3 style="text-align:center;">👥 所有注册用户信息</h3><div style="max-height:60vh;overflow-y:auto;">${html}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;
+    document.getElementById('app').appendChild(box);
+}
+
+function revokeUser(){
+    if(!isHighAdmin()){alert('仅开发者与主管可解除认证');return;}
+    const qq=prompt('输入要解除官方认证的用户QQ：');if(!qq)return;
+    if(!registeredUsers[qq]){alert('该用户不存在');return;}
+    registeredUsers[qq].verified=false;
+    if(userStats[qq]) userStats[qq].verified=false;
+    localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+    localStorage.setItem('userStats', JSON.stringify(userStats));
+    if(mqttClient&&mqttClient.connected){
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
+            qq:qq, name:registeredUsers[qq].name, game:registeredUsers[qq].game||'', 
+            verified:false, role:'', customAvatar:userStats[qq]?.customAvatar||''
+        }));
+    }
+    alert('已解除 '+qq+' 的官方认证');
+    const fc=document.getElementById('feed-container');
+    if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); }
+    renderContacts();
+    refreshMyPage();
+}
+
 function banUser(){if(!isHighAdmin()){alert('仅开发者与主管可封号');return;}const qq=prompt('输入要封号的用户QQ：');if(!qq)return;let days=parseInt(prompt('封号时长（天，最多365）：','1')||'1');if(days<=0)return;if(days>365)days=365;bannedUsers[qq]=Date.now()+days*86400000;localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));auditLog.push({type:'封号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:days+'天',time:new Date().toLocaleString()});localStorage.setItem('auditLog',JSON.stringify(auditLog));if(qq===currentUserQQ){alert('已封禁自己，即将退出');logout();return;}alert('已封号用户 '+qq+' '+days+'天');}
 function unbanUser(){if(!isHighAdmin()){alert('仅开发者与主管可解封');return;}const qq=prompt('输入要解封的用户QQ：');if(!qq)return;if(!bannedUsers[qq]){alert('该用户未被封禁');return;}delete bannedUsers[qq];localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));auditLog.push({type:'解封',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'手动解封',time:new Date().toLocaleString()});localStorage.setItem('auditLog',JSON.stringify(auditLog));alert('已解封用户 '+qq);}
 function muteUser(){
