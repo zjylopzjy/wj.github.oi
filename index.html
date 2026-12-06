@@ -398,14 +398,10 @@ function _sha256(ascii) {
   return result;
 }
 
-// 管理员密码哈希映射（只存哈希，不存明文）
-// 开发者: k7m2-9q4x-1b8v-6n3z
-// 主管:   r5t8-2w7y-4c9p-0s6d
-// 管理员: a3f9-7j2k-5u8e-1h4g
 const ADMIN_HASH = {
-  'HASH_DEV_PLACEHOLDER': 'developer',
-  'HASH_BOSS_PLACEHOLDER': 'boss',
-  'HASH_ADMIN_PLACEHOLDER': 'admin'
+  '38740ce44438483f20b1cd670ed3c7fcb08a4158a8d8ac165795d311026836e7': 'developer',
+  '227747295f34a2459a71402c5cffc9e3e2f494869712bacef72ff92facfc3a64': 'boss',
+  'd3c96c0562d1a93de675812c955afd0bdf16a0c6d59e0bd850a2739cb5ad4d3a': 'admin'
 };
 
 async function sha256(str) {
