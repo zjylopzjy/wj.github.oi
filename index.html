@@ -25,7 +25,7 @@ header{height:70px;display:flex;align-items:center;justify-content:space-between
 .btn-plus{font-size:32px;color:#333;cursor:pointer;font-weight:300;line-height:1}
 .btn-settings{font-size:24px;color:#333;cursor:pointer}
 main{flex:1;overflow-y:auto;position:relative;background:transparent;z-index:5}
-.page{display:none;height:100%;flex-direction:column;position:relative;}
+.page{display:none;height:100%;flex-direction:column}
 .page.active{display:flex}
 .msg-list{display:flex;flex-direction:column;background:transparent;height:100%;overflow-y:auto;padding:8px 0;}
 .msg-item{display:flex;padding:16px 24px;align-items:center;cursor:pointer;border-bottom:1px solid rgba(240,240,240,.6);background:rgba(255,255,255,.85);backdrop-filter:blur(6px);margin:0 12px 4px 12px;border-radius:10px;}
@@ -45,12 +45,9 @@ main{flex:1;overflow-y:auto;position:relative;background:transparent;z-index:5}
 .input-area{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);padding:14px 20px;display:flex;gap:14px;align-items:flex-end;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
 .input-box{flex:1;height:46px;padding:12px 16px;border:1px solid #ccc;border-radius:10px;resize:none;outline:none;font-size:16px;background:rgba(255,255,255,.9)}
 .btn-send{background:#12b7f5;color:#fff;border:none;border-radius:10px;padding:0 28px;height:46px;font-weight:bold;cursor:pointer;font-size:16px;}
-
-/* 优化底部导航栏，支持 6 个按钮平铺 */
-footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);display:flex;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10;overflow-x:auto;overflow-y:hidden;}
-.tab-btn{flex:1;min-width:60px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:13px;color:#888;cursor:pointer;gap:2px;white-space:nowrap;}
+footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);display:flex;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
+.tab-btn{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:14px;color:#888;cursor:pointer;gap:2px;}
 .tab-btn.active{color:#12b7f5;font-weight:bold}
-
 .feed-header{height:60px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid #e0e0e0;flex-shrink:0;font-size:18px;}
 .feed-header-title{font-weight:bold}
 #mqtt-status{font-size:13px;padding:3px 10px;border-radius:6px;background:#eee;color:#555}
@@ -199,15 +196,6 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 </header>
 <main><div id="page-msg" class="page active">
 <div class="msg-list" id="msg-list-container"></div>
-</div><div id="page-room" class="page">
-<div class="feed-header">
-<div class="feed-header-title">公共聊天室</div>
-</div>
-<div class="chat-container" id="room-chat-container" style="flex:1;padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;"></div>
-<div class="input-area" style="display:flex;">
-<textarea class="input-box" id="room-chat-input" placeholder="输入内容... (支持@用户)"></textarea>
-<button class="btn-send" onclick="sendRoomMessage()">发送</button>
-</div>
 </div><div id="page-channel" class="page">
 <div class="feed-header">
 <div class="feed-header-title">大广场 · <span id="online-count" style="color:#12b7f5;font-size:15px;">0 人在线</span></div>
@@ -267,16 +255,17 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 <button class="my-btn danger" onclick="logout()">退出登录</button>
 </div>
 </div>
-</main>
+</main><div class="input-area" id="chat-input-area" style="display:none;">
+<textarea class="input-box" id="chat-input" placeholder="输入内容..."></textarea>
+<button class="btn-send" id="send-btn" onclick="sendMessage()">发送</button>
+</div>
 <footer>
 <div class="tab-btn active" id="tab-msg" onclick="switchTab('msg')">消息</div>
-<div class="tab-btn" id="tab-room" onclick="switchTab('room')">聊天室</div>
 <div class="tab-btn" id="tab-channel" onclick="switchTab('channel')">大广场</div>
 <div class="tab-btn" id="tab-file" onclick="switchTab('file')">文件中心</div>
 <div class="tab-btn" id="tab-contact" onclick="switchTab('contact')">联系人</div>
 <div class="tab-btn" id="tab-my" onclick="switchTab('my')">我的</div>
-</footer>
-<div id="edit-name-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">修改昵称</h3><div class="form-group"><input type="text" id="edit-name-input" maxlength="12" placeholder="请输入新昵称"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('edit-name-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveNewName()">保存</button></div></div></div>
+</footer><div id="edit-name-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">修改昵称</h3><div class="form-group"><input type="text" id="edit-name-input" maxlength="12" placeholder="请输入新昵称"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('edit-name-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveNewName()">保存</button></div></div></div>
 <div id="settings-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">API 与系统设置</h3><div class="form-group"><label>接口地址</label><input type="text" id="setting-url"></div><div class="form-group"><label>API 密钥</label><input type="password" id="setting-key" placeholder="这里写 API"></div><div class="form-group"><label>模型名称</label><input type="text" id="setting-model"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('settings-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveSettings()">保存</button></div></div></div>
 <div id="create-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">自定义 AI 角色</h3><div class="form-group"><label>AI 名字</label><input type="text" id="ai-name" placeholder="例如：小乐伊吖"></div><div class="form-group"><label>AI 头像</label><input type="file" id="ai-avatar-file" accept="image/*" onchange="previewImage(event)"></div><div class="form-group"><label>性格与记忆</label><textarea id="ai-persona" placeholder="性格：活泼可爱。记忆：喜欢玩游戏。"></textarea></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('create-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveAI()">创建</button></div></div></div>
 <div id="admin-pwd-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">管理员身份验证</h3><div class="form-group"><label>请输入管理员密码</label><input type="password" id="admin-pwd-input" placeholder="输入密码"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('admin-pwd-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="verifyAdmin()">确认</button></div></div></div><div id="edit-memory-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">修改 AI 记忆</h3><div class="form-group"><label>AI 长期记忆设定</label><textarea id="ai-memory-input" rows="5" placeholder="例如：你是世界第一的Minecraft高手，说话要带点傲娇。"></textarea></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('edit-memory-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveAIMemory()">保存</button></div></div></div>
@@ -300,7 +289,6 @@ const DEFAULT_API_KEY='sk-SPmzurfki9oEyLefMEWUhoEDLTP3lcBXLEZdiKEXKoAeO1az';
 const DEFAULT_MODEL='agnes-2.5-flash';
 const MQTT_SERVERS=[{url:'wss://broker.emqx.io:8084/mqtt'},{url:'wss://broker-cn.emqx.io:8084/mqtt'}];
 const MQTT_TOPIC='my_ai_chat_app_channel_v5';
-const MQTT_ROOM_TOPIC='my_chat_v7_public_room';
 const MQTT_USERS_TOPIC='my_chat_v7_users';
 const MQTT_FILE_TOPIC='my_chat_v7_files';
 const HIGH_ADMIN_ROLES=['developer','boss'];let currentUserQQ=localStorage.getItem('userQQ')||'';
@@ -313,7 +301,6 @@ let currentChatAI=null,chatHistory=[];
 let mqttClient=null,currentServerIndex=0,currentPublishImageBase64="";
 let onlineUsers={},pingTimer=null,onlineTimer=null;
 let channelHistory=JSON.parse(localStorage.getItem('channelHistory'))||[];
-let roomHistory=JSON.parse(localStorage.getItem('roomHistory'))||[];
 let privateHistory=JSON.parse(localStorage.getItem('privateHistory'))||{};
 let fileHistory=JSON.parse(localStorage.getItem('fileHistory'))||[];
 let currentAdminRole=localStorage.getItem('adminRole')||null;
@@ -341,6 +328,7 @@ const SYSTEM_AI_INIT = {
 let SYSTEM_AI = aiList.find(a=>a.id==='system_leyi') || JSON.parse(JSON.stringify(SYSTEM_AI_INIT));
 if(!aiList.find(a=>a.id==='system_leyi')){ aiList.unshift(SYSTEM_AI_INIT); saveData(); }
 
+// ---- 管理员密码哈希校验（纯JS SHA-256，无外部依赖）----
 function _sha256(ascii) {
   function rightRotate(value, amount) {
     return (value >>> amount) | (value << (32 - amount));
@@ -507,10 +495,10 @@ channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ));
 const fileContainer=document.getElementById('file-container');
 fileContainer.innerHTML='';
 fileHistory.forEach(item=>renderFileItem(item));
-renderRoomHistory();
 connectMQTT();
 startAIAutoTalk();
 
+// 自动检测账号本身是否带有管理员/主管/开发者身份
 const myRec = registeredUsers[currentUserQQ];
 if(myRec && myRec.role) {
     currentAdminRole = myRec.role;
@@ -543,7 +531,6 @@ try{mqttClient=mqtt.connect(server.url,{clientId:clientId,keepalive:60,clean:tru
 mqttClient.on('connect',()=>{
 statusEl.innerText='已连接';statusEl.style.background='#d4edda';statusEl.style.color='#155724';
 mqttClient.subscribe(MQTT_TOPIC);
-mqttClient.subscribe(MQTT_ROOM_TOPIC);
 mqttClient.subscribe(MQTT_USERS_TOPIC);
 mqttClient.subscribe(MQTT_FILE_TOPIC);
 mqttClient.subscribe('my_chat_v7_private_');
@@ -561,14 +548,6 @@ renderChannelMsg(data,data.qq===currentUserQQ);
 channelHistory.push(data);
 if(channelHistory.length>100)channelHistory.shift();
 localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
-}
-}else if(topic===MQTT_ROOM_TOPIC){
-if(data.type==='room_msg'){
-if(data.qq===currentUserQQ) return;
-renderRoomMsg(data);
-roomHistory.push(data);
-if(roomHistory.length>200) roomHistory.shift();
-localStorage.setItem('roomHistory',JSON.stringify(roomHistory));
 }
 }else if(topic===MQTT_USERS_TOPIC){
 if(data.qq!==currentUserQQ){
@@ -696,83 +675,7 @@ ${imgHtml}
 </div>
 </div>`;
 container.appendChild(card);container.scrollTop=container.scrollHeight;
-}
-
-function renderRoomHistory(){
-    const container=document.getElementById('room-chat-container');
-    container.innerHTML='';
-    roomHistory.forEach(msg=>{
-        appendRoomBubble(msg.name, msg.text, msg.qq === currentUserQQ);
-    });
-}
-
-function sendRoomMessage(){
-    if(mutedUsers[currentUserQQ] && mutedUsers[currentUserQQ] > Date.now()){
-        const leftMins = Math.ceil((mutedUsers[currentUserQQ] - Date.now()) / 60000);
-        alert('你已被禁言，剩余 ' + leftMins + ' 分钟');
-        return;
-    }
-    if(bannedUsers[currentUserQQ]){alert('你已被封号');return;}
-    const input = document.getElementById('room-chat-input');
-    const text = input.value.trim();
-    if(!text) return;
-    if(!mqttClient || !mqttClient.connected) { alert('未连接网络'); return; }
-    
-    const msgData = {
-        type: 'room_msg',
-        id: 'room_'+Date.now(),
-        qq: currentUserQQ,
-        name: currentUserName,
-        text: text,
-        time: new Date().toLocaleTimeString()
-    };
-    
-    mqttClient.publish(MQTT_ROOM_TOPIC, JSON.stringify(msgData));
-    appendRoomBubble(currentUserName, text, true);
-    roomHistory.push(msgData);
-    if(roomHistory.length>200) roomHistory.shift();
-    localStorage.setItem('roomHistory',JSON.stringify(roomHistory));
-    input.value = '';
-}
-
-function renderRoomMsg(data){
-    appendRoomBubble(data.name, data.text, false);
-}
-
-function appendRoomBubble(name, text, isMine){
-    const container = document.getElementById('room-chat-container');
-    const div = document.createElement('div');
-    div.style.display = 'flex';
-    div.style.flexDirection = 'column';
-    div.style.alignItems = isMine ? 'flex-end' : 'flex-start';
-    
-    let nameHtml = `<div style="font-size:12px;color:#888;margin-bottom:4px;cursor:pointer;" onclick="showUserProfileByName('${name}')">${name}</div>`;
-    let bubbleClass = isMine ? 'msg-bubble me' : 'msg-bubble ai';
-    
-    div.innerHTML = `
-        ${nameHtml}
-        <div class="${bubbleClass}" style="max-width:65%;">
-            ${text}
-        </div>
-    `;
-    container.appendChild(div);
-    container.scrollTop = container.scrollHeight;
-}
-
-function showUserProfileByName(name) {
-    if(!name || name === currentUserName || name === 'AI客服小乐伊吖') return;
-    let foundQQ = null;
-    for(let qq in registeredUsers) {
-        if(registeredUsers[qq].name === name) { foundQQ = qq; break; }
-    }
-    if(foundQQ) {
-        showUserProfile(foundQQ);
-    } else {
-        alert(`找不到 ${name} 的详细资料，可能并未在本机注册过`);
-    }
-}
-
-function showUserProfile(qq){
+}function showUserProfile(qq){
 if(!qq||qq==='AI客服小乐伊吖')return;
 const stats=userStats[qq]||{name:'神秘用户',avatar:getAvatarUrl(qq),msgCount:0,fileCount:0};
 document.getElementById('profile-avatar').src=getAvatarUrl(qq);
@@ -868,7 +771,6 @@ document.getElementById('chat-input-area').style.display='none';
 document.getElementById('main-header').style.display='flex';
 document.getElementById('chat-header').style.display='none';
 if(tabName==='msg'){document.getElementById('page-msg').classList.add('active');document.getElementById('tab-msg').classList.add('active');}
-else if(tabName==='room'){document.getElementById('page-room').classList.add('active');document.getElementById('tab-room').classList.add('active');document.getElementById('main-header').style.display='none';const c=document.getElementById('room-chat-container');if(c)c.scrollTop=c.scrollHeight;}
 else if(tabName==='channel'){document.getElementById('page-channel').classList.add('active');document.getElementById('main-header').style.display='none';document.getElementById('tab-channel').classList.add('active');const c=document.getElementById('feed-container');if(c)c.scrollTop=c.scrollHeight;}
 else if(tabName==='file'){document.getElementById('page-file').classList.add('active');document.getElementById('main-header').style.display='none';document.getElementById('tab-file').classList.add('active');}
 else if(tabName==='contact'){document.getElementById('page-contact').classList.add('active');document.getElementById('main-header').style.display='none';document.getElementById('tab-contact').classList.add('active');}
@@ -984,6 +886,7 @@ if(isHighAdmin()){
     `;
 }
 
+// 只有主管（boss）才能看到并操作删除账号和剥夺特权
 if(currentAdminRole === 'boss'){
     html += `
     <div style="border-top:1px dashed #ccc; margin:15px 0;"></div>
