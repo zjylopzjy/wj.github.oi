@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>乐创盟工作室官网</title>
+<title>乐创盟工作室官网 - 电脑版</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -226,8 +226,9 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 <div id="file-container" style="flex:1;overflow-y:auto;padding:0 24px 10px 24px;"></div>
 </div><div id="page-contact" class="page">
 <div class="feed-header"><div class="feed-header-title">联系人</div></div>
-<div style="padding: 12px 24px; background: transparent; flex-shrink:0;">
-    <input type="text" id="contact-search" placeholder="搜索联系人昵称或QQ号..." oninput="renderContacts()" style="width:100%; padding:12px 16px; border:1px solid #ddd; border-radius:8px; outline:none; font-size:15px; background:rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.04);">
+<div style="padding: 12px 24px; background: transparent; flex-shrink:0; display:flex; gap:10px;">
+    <input type="text" id="contact-search" placeholder="搜索联系人昵称或QQ号..." oninput="renderContacts()" style="flex:1; padding:12px 16px; border:1px solid #ddd; border-radius:8px; outline:none; font-size:15px; background:rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.04);">
+    <button onclick="requestAllUsers()" style="padding:0 20px; background:#12b7f5; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">刷新</button>
 </div>
 <div class="contact-list" id="contact-list-container" style="padding-top:0;"></div>
 </div>
@@ -564,16 +565,12 @@ localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
 }
 }else if(topic===MQTT_USERS_TOPIC){
 if(data.type === 'admin_action') {
-    // 🔴 同步封号/禁言/剥夺特权等管理操作
     if(data.action === 'ban' || data.action === 'unban') {
-        if(data.action === 'ban') bannedUsers[data.target] = Date.now() + 999999999; // 大致永久
+        if(data.action === 'ban') bannedUsers[data.target] = Date.now() + 999999999;
         else delete bannedUsers[data.target];
         localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
-        if(data.target === currentUserQQ) {
-            if(data.action === 'ban') {
-                alert('您已被管理员封号，即将退出！');
-                logout();
-            }
+        if(data.target === currentUserQQ && data.action === 'ban') {
+            alert('您已被管理员封号，即将退出！'); logout();
         }
     }
     if(data.action === 'mute' || data.action === 'unmute') {
@@ -621,10 +618,15 @@ if(data.qq && data.qq!==currentUserQQ){
     renderContacts(); 
 }
 }else if(topic===MQTT_FILE_TOPIC){
-if(data.qq===currentUserQQ)return;
-if(!fileHistory.find(f=>f.id===data.id)){fileHistory.push(data);localStorage.setItem('fileHistory',JSON.stringify(fileHistory));renderFileItem(data);}
+if(data.type === 'delete_file') {
+    fileHistory = fileHistory.filter(f => f.id !== data.fileId);
+    localStorage.setItem('fileHistory', JSON.stringify(fileHistory));
+    renderAllFiles();
+} else {
+    if(data.qq===currentUserQQ)return;
+    if(!fileHistory.find(f=>f.id===data.id)){fileHistory.push(data);localStorage.setItem('fileHistory',JSON.stringify(fileHistory));renderFileItem(data);}
+}
 }else if(topic.startsWith('my_chat_v7_private_')){
-// 🔴 修复私聊弹窗乱蹦问题
 const ids=topic.split('_');
 const qq1=ids[ids.length-2];
 const qq2=ids[ids.length-1];
@@ -636,7 +638,6 @@ if(!privateHistory[senderQQ])privateHistory[senderQQ]=[];
 privateHistory[senderQQ].push({text:data.text,isMe:false,time:new Date().toLocaleTimeString()});
 localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
 
-// 仅仅当当前打开的窗口就是发送者时，才贴气泡
 if(currentChatAI && currentChatAI.qq === senderQQ){
     appendBubble(data.text,false);
 }
@@ -1253,7 +1254,9 @@ function saveCustomLevel(){
     alert('已设置 '+qq+' 的等级为 Lv.'+lv+' '+name);
     const fc=document.getElementById('feed-container');
     if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); }
-}function uploadFile(){
+}
+
+function uploadFile(){
 const purpose=document.getElementById('file-purpose').value.trim();
 if(!pendingFileBase64){alert('请先选择文件');return;}
 if(!purpose){alert('请填写文件说明');return;}
@@ -1267,18 +1270,67 @@ document.getElementById('file-purpose').value='';document.getElementById('file-u
 document.getElementById('file-selected-name').style.display='none';
 pendingFileBase64='';pendingFileName='';
 }
+
+function deleteFile(fileId) {
+    if(!currentAdminRole) {
+        // 如果不是管理员，只能删除自己的文件
+        let file = fileHistory.find(f => f.id === fileId);
+        if(file && file.qq !== currentUserQQ) {
+            alert('只有管理员或文件上传者本人可以删除该文件！');
+            return;
+        }
+    }
+    
+    if(confirm('确定要删除这个文件吗？该操作不可逆！')) {
+        fileHistory = fileHistory.filter(f => f.id !== fileId);
+        localStorage.setItem('fileHistory', JSON.stringify(fileHistory));
+        renderAllFiles();
+        
+        if(mqttClient && mqttClient.connected) {
+            mqttClient.publish(MQTT_FILE_TOPIC, JSON.stringify({
+                type: 'delete_file',
+                fileId: fileId
+            }));
+        }
+    }
+}
+
+function renderAllFiles() {
+    const container = document.getElementById('file-container');
+    container.innerHTML = '';
+    fileHistory.forEach(item => renderFileItem(item));
+}
+
 function renderFileItem(data){
 const container=document.getElementById('file-container');
 const card=document.createElement('div');card.className='post-card';
+let canDelete = false;
+if(currentAdminRole) canDelete = true;
+else if(data.qq === currentUserQQ) canDelete = true;
+
+let deleteBtn = canDelete ? `<button class="my-btn danger" style="margin-top:10px; padding:6px 12px; width:auto; font-size:13px;" onclick="deleteFile('${data.id}')">🗑️ 删除文件</button>` : '';
+
 card.innerHTML=`
 <div class="post-user"><img class="post-avatar" src="${getAvatarUrl(data.qq)}"><div class="post-name">${data.name}${verifiedBadgeHtml(data.qq)}</div></div>
 <div class="file-purpose"><b>文件说明：</b>${data.purpose}</div>
-<a class="file-download" href="${data.file}" download="${data.fileName}">📥 下载 ${data.fileName}</a>
+<div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
+    <a class="file-download" href="${data.file}" download="${data.fileName}" style="margin-top:0;">📥 下载 ${data.fileName}</a>
+    ${deleteBtn}
+</div>
 <div class="file-meta">上传时间：${data.time}</div>`;
 container.appendChild(card);container.scrollTop=container.scrollHeight;
-}async function searchMusic(){const kw=document.getElementById('music-search').value.trim();if(!kw){alert('请输入歌名');return;}const box=document.getElementById('music-results');box.innerHTML='搜索中...';try{const r=await fetch('https://music.163.com/api/search/get/web?s='+encodeURIComponent(kw)+'&type=1&limit=10');const d=await r.json();const songs=(d.result&&d.result.songs)||[];box.innerHTML=songs.map(s=>`<div class="music-list-item" onclick="playMusic(${s.id},'${(s.name||'').replace(/'/g,'')}')"><span>${s.name}</span><span style="font-size:13px;color:#999;">${(s.artists||[]).map(a=>a.name).join('/')}</span></div>`).join('')||'没有找到歌曲';}catch(e){box.innerHTML='搜索失败，请稍后再试';}}
+}
+
+async function searchMusic(){const kw=document.getElementById('music-search').value.trim();if(!kw){alert('请输入歌名');return;}const box=document.getElementById('music-results');box.innerHTML='搜索中...';try{const r=await fetch('https://music.163.com/api/search/get/web?s='+encodeURIComponent(kw)+'&type=1&limit=10');const d=await r.json();const songs=(d.result&&d.result.songs)||[];box.innerHTML=songs.map(s=>`<div class="music-list-item" onclick="playMusic(${s.id},'${(s.name||'').replace(/'/g,'')}')"><span>${s.name}</span><span style="font-size:13px;color:#999;">${(s.artists||[]).map(a=>a.name).join('/')}</span></div>`).join('')||'没有找到歌曲';}catch(e){box.innerHTML='搜索失败，请稍后再试';}}
 function playMusic(id,name){const player=document.getElementById('music-player');player.src='https://music.163.com/song/media/outer/url?id='+id+'.mp3';player.play().catch(()=>alert('该歌曲可能需要VIP或无法播放'));}
 function exportData(){const data={channelHistory,privateHistory,fileHistory,registeredUsers,userStats,customLevels,rainbowNames,mutedUsers,bannedUsers};const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lechuang_backup_'+Date.now()+'.json';a.click();}
-function importData(file){if(!file)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(d.channelHistory)channelHistory=d.channelHistory;if(d.privateHistory)privateHistory=d.privateHistory;if(d.fileHistory)fileHistory=d.fileHistory;if(d.registeredUsers)registeredUsers=d.registeredUsers;if(d.userStats)userStats=d.userStats;if(d.customLevels)customLevels=d.customLevels;if(d.rainbowNames)rainbowNames=d.rainbowNames;if(d.mutedUsers)mutedUsers=d.mutedUsers;if(d.bannedUsers)bannedUsers=d.bannedUsers;localStorage.setItem('channelHistory',JSON.stringify(channelHistory));localStorage.setItem('privateHistory',JSON.stringify(privateHistory));localStorage.setItem('fileHistory',JSON.stringify(fileHistory));localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));localStorage.setItem('userStats',JSON.stringify(userStats));localStorage.setItem('customLevels',JSON.stringify(customLevels));localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));alert('导入成功，刷新后生效');}catch(err){alert('文件格式错误');}};r.readAsText(file);}</script>
+function importData(file){if(!file)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(d.channelHistory)channelHistory=d.channelHistory;if(d.privateHistory)privateHistory=d.privateHistory;if(d.fileHistory)fileHistory=d.fileHistory;if(d.registeredUsers)registeredUsers=d.registeredUsers;if(d.userStats)userStats=d.userStats;if(d.customLevels)customLevels=d.customLevels;if(d.rainbowNames)rainbowNames=d.rainbowNames;if(d.mutedUsers)mutedUsers=d.mutedUsers;if(d.bannedUsers)bannedUsers=d.bannedUsers;localStorage.setItem('channelHistory',JSON.stringify(channelHistory));localStorage.setItem('privateHistory',JSON.stringify(privateHistory));localStorage.setItem('fileHistory',JSON.stringify(fileHistory));localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));localStorage.setItem('userStats',JSON.stringify(userStats));localStorage.setItem('customLevels',JSON.stringify(customLevels));localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));alert('导入成功，刷新后生效');}catch(err){alert('文件格式错误');}};r.readAsText(file);}
+function requestAllUsers() {
+    if(mqttClient && mqttClient.connected) {
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'request_all' }));
+        alert('已发送云端数据拉取请求，请稍等片刻后刷新查看！');
+    }
+}
+</script>
 </body>
 </html>
