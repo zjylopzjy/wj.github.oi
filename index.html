@@ -471,13 +471,14 @@ userStats[qq].verified=!!oldRec.verified;
 localStorage.setItem('userStats',JSON.stringify(userStats));
 showMainInterface();
 }
+
 function logout(){
     if(confirm('确认退出登录？')){
         localStorage.removeItem('userQQ');
-        localStorage.removeItem('adminRole');
         location.reload();
     }
 }
+
 function showMainInterface(){
 document.getElementById('login-page').style.display='none';
 document.getElementById('user-name').innerText=currentUserName;
@@ -496,6 +497,20 @@ fileContainer.innerHTML='';
 fileHistory.forEach(item=>renderFileItem(item));
 connectMQTT();
 startAIAutoTalk();
+
+// 自动检测账号本身是否带有管理员/主管/开发者身份
+const myRec = registeredUsers[currentUserQQ];
+if(myRec && myRec.role) {
+    currentAdminRole = myRec.role;
+    localStorage.setItem('adminRole', currentAdminRole);
+    document.getElementById('admin-panel').style.display='block';
+    renderAdminPanel();
+} else {
+    currentAdminRole = null;
+    localStorage.removeItem('adminRole');
+    document.getElementById('admin-panel').style.display='none';
+}
+
 }function applyBackground(){
 const app=document.getElementById('app');
 if(!customBg){app.style.background='';return;}
