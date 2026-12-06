@@ -290,7 +290,9 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 const DEFAULT_API_URL='https://api.agnes-ai.cn/v1/chat/completions';
 const DEFAULT_API_KEY='sk-SPmzurfki9oEyLefMEWUhoEDLTP3lcBXLEZdiKEXKoAeO1az';
 const DEFAULT_MODEL='agnes-2.5-flash';
-const MQTT_SERVERS=[{url:'wss://broker.emqx.io:8084/mqtt'},{url:'wss://broker-cn.emqx.io:8084/mqtt'}];
+
+
+const MQTT_SERVERS=[{url:'wss://bf6f6601.ala.cn-hangzhou.emqxsl.cn:8084/mqtt'}];
 const MQTT_TOPIC='my_ai_chat_app_channel_v5';
 const MQTT_USERS_TOPIC='my_chat_v7_users';
 const MQTT_FILE_TOPIC='my_chat_v7_files';
@@ -331,7 +333,7 @@ const SYSTEM_AI_INIT = {
 let SYSTEM_AI = aiList.find(a=>a.id==='system_leyi') || JSON.parse(JSON.stringify(SYSTEM_AI_INIT));
 if(!aiList.find(a=>a.id==='system_leyi')){ aiList.unshift(SYSTEM_AI_INIT); saveData(); }
 
-// ---- 管理员密码哈希校验（纯JS SHA-256，无外部依赖）----
+// ---- 管理员密码哈希校验 ----
 function _sha256(ascii) {
   function rightRotate(value, amount) {
     return (value >>> amount) | (value << (32 - amount));
@@ -407,9 +409,7 @@ const ADMIN_HASH = {
   'd3c96c0562d1a93de675812c955afd0bdf16a0c6d59e0bd850a2739cb5ad4d3a': 'admin'
 };
 
-async function sha256(str) {
-  return _sha256(str);
-}
+async function sha256(str) { return _sha256(str); }
 
 const humanOverlay=document.getElementById('human-check-overlay');
 const flipBox=document.getElementById('flipBox');
@@ -438,7 +438,8 @@ goBtn.addEventListener('click',()=>{localStorage.setItem('humanVerified','1');hu
 window.onload=function(){
     if(localStorage.getItem('humanVerified')==='1'){humanOverlay.classList.add('hidden');}
     if(currentUserQQ){showMainInterface();}
-};function isHighAdmin(){ return currentAdminRole && HIGH_ADMIN_ROLES.includes(currentAdminRole); }
+};
+function isHighAdmin(){ return currentAdminRole && HIGH_ADMIN_ROLES.includes(currentAdminRole); }
 function roleName(role){if(role==='developer')return '开发者';if(role==='boss')return '主管';if(role==='admin')return '管理员';if(role==='')return '普通用户';return '普通用户';}
 function isVerifiedUser(qq){const rec=registeredUsers[qq],st=userStats[qq];return (rec&&rec.verified)||(st&&st.verified);}
 
@@ -513,7 +514,8 @@ if(myRec && myRec.role) {
     document.getElementById('admin-panel').style.display='none';
 }
 
-}function applyBackground(){
+}
+function applyBackground(){
 const app=document.getElementById('app');
 if(!customBg){app.style.background='';return;}
 if(customBg.startsWith('data:video')){
@@ -529,7 +531,17 @@ if(currentServerIndex>=MQTT_SERVERS.length){statusEl.innerText='连接失败';re
 const server=MQTT_SERVERS[currentServerIndex];
 statusEl.innerText='连接中...';statusEl.style.background='#eee';
 const clientId='web_'+Math.random().toString(16).substr(2,8);
-try{mqttClient=mqtt.connect(server.url,{clientId:clientId,keepalive:60,clean:true,connectTimeout:5000});}catch(e){tryNextServer();return;}
+try{
+    
+    mqttClient=mqtt.connect(server.url,{
+        clientId:clientId,
+        keepalive:60,
+        clean:true,
+        connectTimeout:5000,
+        username: 'admin',     // 你的 EM
+        password: '123456'     // ⚠️ 
+    });
+}catch(e){tryNextServer();return;}
 mqttClient.on('connect',()=>{
 statusEl.innerText='已连接';statusEl.style.background='#d4edda';statusEl.style.color='#155724';
 mqttClient.subscribe(MQTT_TOPIC);
@@ -775,10 +787,9 @@ function renderContacts(){
         
         const div=document.createElement('div');div.className='contact-item';div.onclick=()=>openPrivateChat(c);
         
-        // 获取对方身份等级
         let role = registeredUsers[c.qq] ? registeredUsers[c.qq].role : '';
         let roleText = roleName(role);
-        let roleColor = '#888'; // 默认普通用户颜色
+        let roleColor = '#888'; 
         if(role === 'developer') roleColor = '#12b7f5';
         if(role === 'boss') roleColor = '#ff3b30';
         if(role === 'admin') roleColor = '#00a854';
@@ -791,7 +802,6 @@ function renderContacts(){
     });
 }
 
-// 联系人切换页面
 function switchTab(tabName){
 document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.remove('active'));
 document.querySelectorAll('.page').forEach(page=>page.classList.remove('active'));
@@ -822,7 +832,6 @@ chatHistory=[{role:"system",content:`你的名字叫"${currentChatAI.name}"。�
 document.getElementById('chat-container').innerHTML=`<div class="msg-bubble ai">我是 ${currentChatAI.name}，你好！</div>`;
 }
 
-// 打开私聊界面
 function openPrivateChat(contact){
     currentChatAI=contact;
     document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.remove('active'));
