@@ -228,6 +228,7 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 <div class="feed-header"><div class="feed-header-title">联系人</div></div>
 <div style="padding: 12px 24px; background: transparent; flex-shrink:0; display:flex; gap:10px;">
     <input type="text" id="contact-search" placeholder="搜索联系人昵称或QQ号..." oninput="renderContacts()" style="flex:1; padding:12px 16px; border:1px solid #ddd; border-radius:8px; outline:none; font-size:15px; background:rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.04);">
+    <button onclick="requestAllUsers()" style="padding:0 20px; background:#12b7f5; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">刷新</button>
 </div>
 <div class="contact-list" id="contact-list-container" style="padding-top:0;"></div>
 </div>
@@ -539,7 +540,7 @@ try{
         clean:true,
         connectTimeout:5000,
         username: 'admin',     
-        password: '123456'     // ⚠️ 你的真实密码
+        password: '123456'     // ⚠️ 请务必修改为你真实的密码！
     });
 }catch(e){tryNextServer();return;}
 mqttClient.on('connect',()=>{
@@ -602,6 +603,27 @@ if(data.type === 'admin_action') {
         userStats[data.target].verified = true;
         localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
         localStorage.setItem('userStats', JSON.stringify(userStats));
+    }
+    
+    // 🔴 新增：全网强制踢下线删除功能
+    if(data.action === 'kick_out') {
+        // 从所有人的本地数据库中彻底抹除该账号
+        delete registeredUsers[data.target];
+        delete userStats[data.target];
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
+        localStorage.setItem('userStats', JSON.stringify(userStats));
+        
+        // 从所有人的联系人列表中移除该账号
+        allContacts = allContacts.filter(c => c.qq !== data.target);
+        localStorage.setItem('allContacts', JSON.stringify(allContacts));
+        renderContacts();
+        
+        // 如果被删的正好是自己，强制退出
+        if(data.target === currentUserQQ) {
+            alert('您的账号已被主管删除，无法继续使用！');
+            localStorage.removeItem('userQQ');
+            location.reload();
+        }
     }
 }
 if(data.qq && data.qq!==currentUserQQ){
@@ -1094,7 +1116,16 @@ function deleteUserAccount() {
         auditLog.push({type:'删除账号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'主管手动删除',time:new Date().toLocaleString()});
         localStorage.setItem('auditLog',JSON.stringify(auditLog));
         
-        alert(`用户 ${qq} 已彻底删除。该QQ号现在可以重新注册。`);
+        // 🔴 向全网广播“踢下线”指令
+        if(mqttClient && mqttClient.connected) {
+            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
+                type: 'admin_action',
+                action: 'kick_out',
+                target: qq
+            }));
+        }
+        
+        alert(`用户 ${qq} 已彻底删除。若该用户在线，已被强制踢下线。`);
         
         const fc=document.getElementById('feed-container');
         if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); }
@@ -1184,7 +1215,7 @@ function revokeUser(){
     if(mqttClient&&mqttClient.connected){
         mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
             type: 'admin_action',
-            action: 'revoke_role',
+            action: 'revoke_role', // 借用 revoke_role 清除认证
             target: qq
         }));
     }
@@ -1300,9 +1331,7 @@ function saveCustomLevel(){
     alert('已设置 '+qq+' 的等级为 Lv.'+lv+' '+name);
     const fc=document.getElementById('feed-container');
     if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); }
-}
-
-function uploadFile(){
+}function uploadFile(){
 const purpose=document.getElementById('file-purpose').value.trim();
 if(!pendingFileBase64){alert('请先选择文件');return;}
 if(!purpose){alert('请填写文件说明');return;}
