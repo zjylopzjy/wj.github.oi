@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>乐创盟工作室官网 - 电脑版</title>
+<title>乐创盟工作室官网</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -228,7 +228,6 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 <div class="feed-header"><div class="feed-header-title">联系人</div></div>
 <div style="padding: 12px 24px; background: transparent; flex-shrink:0; display:flex; gap:10px;">
     <input type="text" id="contact-search" placeholder="搜索联系人昵称或QQ号..." oninput="renderContacts()" style="flex:1; padding:12px 16px; border:1px solid #ddd; border-radius:8px; outline:none; font-size:15px; background:rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.04);">
-    <button onclick="requestAllUsers()" style="padding:0 20px; background:#12b7f5; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">刷新</button>
 </div>
 <div class="contact-list" id="contact-list-container" style="padding-top:0;"></div>
 </div>
@@ -285,6 +284,7 @@ footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);d
 <div><div id="profile-msg-count" class="profile-stat-num">0</div><div>发布消息</div></div>
 <div><div id="profile-file-count" class="profile-stat-num">0</div><div>上传文件</div></div>
 </div>
+<button id="profile-add-friend-btn" class="my-btn" style="margin-top:20px; display:none;" onclick="addFriendFromProfile()">➕ 添加到联系人</button>
 </div>
 </div>
 </div><script>
@@ -539,7 +539,7 @@ try{
         clean:true,
         connectTimeout:5000,
         username: 'admin',     
-        password: '123456'     // ⚠️ 请务必修改为你真实的密码！
+        password: '123456'     // ⚠️ 你的真实密码
     });
 }catch(e){tryNextServer();return;}
 mqttClient.on('connect',()=>{
@@ -742,8 +742,13 @@ ${imgHtml}
 </div>
 </div>`;
 container.appendChild(card);container.scrollTop=container.scrollHeight;
-}function showUserProfile(qq){
+}
+
+let profileCurrentQQ = "";
+
+function showUserProfile(qq){
 if(!qq||qq==='AI客服小乐伊吖')return;
+profileCurrentQQ = qq;
 const stats=userStats[qq]||{name:'神秘用户',avatar:getAvatarUrl(qq),msgCount:0,fileCount:0};
 document.getElementById('profile-avatar').src=getAvatarUrl(qq);
 document.getElementById('profile-name').innerHTML=stats.name+verifiedBadgeHtml(qq);
@@ -753,8 +758,49 @@ document.getElementById('profile-file-count').innerText=stats.fileCount;
 const cl=customLevels[qq];
 if(cl){document.getElementById('profile-level').innerText=`Lv.${cl.level} ${cl.name}`;}
 else{const level=Math.floor(stats.msgCount/5)+1;let levelName='新手';if(level>=20)levelName='传奇';else if(level>=10)levelName='精英';else if(level>=5)levelName='活跃';document.getElementById('profile-level').innerText=`Lv.${level} ${levelName}`;}
+
+// 动态显示添加好友按钮
+const btn = document.getElementById('profile-add-friend-btn');
+if(qq !== currentUserQQ) {
+    btn.style.display = 'block';
+    if(allContacts.find(c => c.qq === qq)) {
+        btn.innerText = '✅ 已是联系人';
+        btn.style.background = '#888';
+        btn.disabled = true;
+    } else {
+        btn.innerText = '➕ 添加到联系人';
+        btn.style.background = 'rgba(18,183,245,.92)';
+        btn.disabled = false;
+    }
+} else {
+    btn.style.display = 'none';
+}
+
 document.getElementById('user-profile-modal').style.display='flex';
 }
+
+function addFriendFromProfile() {
+    if(!profileCurrentQQ || profileCurrentQQ === currentUserQQ) return;
+    if(allContacts.find(c => c.qq === profileCurrentQQ)) return;
+
+    const stats = userStats[profileCurrentQQ] || {name: '神秘用户'};
+    const newFriend = {
+        qq: profileCurrentQQ,
+        name: stats.name,
+        avatar: getAvatarUrl(profileCurrentQQ)
+    };
+    allContacts.push(newFriend);
+    localStorage.setItem('allContacts', JSON.stringify(allContacts));
+    renderContacts();
+    
+    // 更新按钮状态
+    const btn = document.getElementById('profile-add-friend-btn');
+    btn.innerText = '✅ 已是联系人';
+    btn.style.background = '#888';
+    btn.disabled = true;
+    alert('已添加到联系人！');
+}
+
 async function checkAndCallAI(text){
 if(!text)return;
 let allAIs=[SYSTEM_AI,...aiList.filter(a=>a.id!=='system_leyi')];
@@ -1138,7 +1184,7 @@ function revokeUser(){
     if(mqttClient&&mqttClient.connected){
         mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
             type: 'admin_action',
-            action: 'revoke_role', // 借用 revoke_role 清除认证
+            action: 'revoke_role',
             target: qq
         }));
     }
@@ -1273,7 +1319,6 @@ pendingFileBase64='';pendingFileName='';
 
 function deleteFile(fileId) {
     if(!currentAdminRole) {
-        // 如果不是管理员，只能删除自己的文件
         let file = fileHistory.find(f => f.id === fileId);
         if(file && file.qq !== currentUserQQ) {
             alert('只有管理员或文件上传者本人可以删除该文件！');
