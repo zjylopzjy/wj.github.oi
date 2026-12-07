@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>乐创盟工作室官网</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-body{background-color:#e9ecf0;height:100vh;display:flex;justify-content:center;overflow:hidden;font-size:16px}
-#app{width:100%;max-width:1200px;height:100vh;background-color:transparent;display:flex;flex-direction:column;position:relative;box-shadow:0 0 40px rgba(0,0,0,.15);background-size:cover;background-position:center;overflow:hidden;border-radius:0;margin:0 auto;}
+body{background-color:#e9ecf0;height:100dvh;display:flex;justify-content:center;overflow:hidden;font-size:16px}
+#app{width:100%;max-width:1200px;height:100dvh;background-color:transparent;display:flex;flex-direction:column;position:relative;box-shadow:0 0 40px rgba(0,0,0,.15);background-size:cover;background-position:center;overflow:hidden;border-radius:0;margin:0 auto;}
 #login-page{position:absolute;top:0;left:0;width:100%;height:100%;background:#fff;z-index:999;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px}
 #login-page h2{margin-bottom:10px;color:#333;font-size:32px;}
 #login-page .sub{margin-bottom:30px;color:#888;font-size:15px}
@@ -45,8 +45,8 @@ main{flex:1;overflow-y:auto;position:relative;background:transparent;z-index:5}
 .input-area{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);padding:14px 20px;display:flex;gap:14px;align-items:flex-end;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
 .input-box{flex:1;height:46px;padding:12px 16px;border:1px solid #ccc;border-radius:10px;resize:none;outline:none;font-size:16px;background:rgba(255,255,255,.9)}
 .btn-send{background:#12b7f5;color:#fff;border:none;border-radius:10px;padding:0 28px;height:46px;font-weight:bold;cursor:pointer;font-size:16px;}
-footer{height:68px;background:rgba(248,249,250,.94);backdrop-filter:blur(12px);display:flex;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
-.tab-btn{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:14px;color:#888;cursor:pointer;gap:2px;}
+footer{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom);background:rgba(248,249,250,.94);backdrop-filter:blur(12px);display:flex;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
+.tab-btn{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:14px;color:#888;cursor:pointer;gap:2px;padding:10px 0;}
 .tab-btn.active{color:#12b7f5;font-weight:bold}
 .feed-header{height:60px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid #e0e0e0;flex-shrink:0;font-size:18px;}
 .feed-header-title{font-weight:bold}
@@ -605,20 +605,16 @@ if(data.type === 'admin_action') {
         localStorage.setItem('userStats', JSON.stringify(userStats));
     }
     
-    // 🔴 新增：全网强制踢下线删除功能
     if(data.action === 'kick_out') {
-        // 从所有人的本地数据库中彻底抹除该账号
         delete registeredUsers[data.target];
         delete userStats[data.target];
         localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers));
         localStorage.setItem('userStats', JSON.stringify(userStats));
         
-        // 从所有人的联系人列表中移除该账号
         allContacts = allContacts.filter(c => c.qq !== data.target);
         localStorage.setItem('allContacts', JSON.stringify(allContacts));
         renderContacts();
         
-        // 如果被删的正好是自己，强制退出
         if(data.target === currentUserQQ) {
             alert('您的账号已被主管删除，无法继续使用！');
             localStorage.removeItem('userQQ');
@@ -805,7 +801,7 @@ function addFriendFromProfile() {
     if(!profileCurrentQQ || profileCurrentQQ === currentUserQQ) return;
     if(allContacts.find(c => c.qq === profileCurrentQQ)) return;
 
-    // 🔴 核心修复：验证这个账号是否还在数据库里（有没有被主管删掉）
+    // 验证账号是否存在
     if (!registeredUsers[profileCurrentQQ]) {
         alert('该账号已被管理员注销或删除，无法添加！');
         document.getElementById('user-profile-modal').style.display='none';
@@ -1123,7 +1119,6 @@ function deleteUserAccount() {
         auditLog.push({type:'删除账号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'主管手动删除',time:new Date().toLocaleString()});
         localStorage.setItem('auditLog',JSON.stringify(auditLog));
         
-        // 🔴 向全网广播“踢下线”指令
         if(mqttClient && mqttClient.connected) {
             mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
                 type: 'admin_action',
