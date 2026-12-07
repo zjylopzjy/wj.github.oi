@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>乐创盟工作室官网</title>
+<title>乐创盟工作室官网 - 电脑版</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -549,7 +549,10 @@ mqttClient.subscribe(MQTT_TOPIC);
 mqttClient.subscribe(MQTT_USERS_TOPIC);
 mqttClient.subscribe(MQTT_FILE_TOPIC);
 mqttClient.subscribe('my_chat_v7_private_');
-startHeartbeat();broadcastSelf();
+startHeartbeat();
+broadcastSelf();
+// 🔴 上线时主动请求同步数据
+requestSync();
 });
 mqttClient.on('message',(topic,message)=>{try{const data=JSON.parse(message.toString());
 if(topic===MQTT_TOPIC){
@@ -622,6 +625,55 @@ if(data.type === 'admin_action') {
         }
     }
 }
+// 🔴 处理数据同步请求
+if (data.type === 'request_sync') {
+    if (data.qq !== currentUserQQ) {
+        broadcastSelf(); // 让对方看到自己
+        const recentChannel = channelHistory.slice(-20); // 发最近的 20 条广场
+        const recentFiles = fileHistory.slice(-10);      // 发最近的 10 个文件
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
+            type: 'respond_sync',
+            target: data.qq,
+            channelMsgs: recentChannel,
+            fileMsgs: recentFiles
+        }));
+    }
+}
+// 🔴 接收并合并数据
+if (data.type === 'respond_sync' && data.target === currentUserQQ) {
+    let needRenderFeed = false;
+    let needRenderFile = false;
+
+    if (data.channelMsgs && data.channelMsgs.length > 0) {
+        data.channelMsgs.forEach(msg => {
+            if (!channelHistory.find(m => m.id === msg.id)) {
+                channelHistory.push(msg);
+                needRenderFeed = true;
+            }
+        });
+        if (needRenderFeed) {
+            channelHistory.sort((a, b) => a.id.localeCompare(b.id));
+            localStorage.setItem('channelHistory', JSON.stringify(channelHistory));
+            const container = document.getElementById('feed-container');
+            container.innerHTML = '';
+            channelHistory.forEach(item => renderChannelMsg(item, item.qq === currentUserQQ));
+        }
+    }
+
+    if (data.fileMsgs && data.fileMsgs.length > 0) {
+        data.fileMsgs.forEach(msg => {
+            if (!fileHistory.find(f => f.id === msg.id)) {
+                fileHistory.push(msg);
+                needRenderFile = true;
+            }
+        });
+        if (needRenderFile) {
+            localStorage.setItem('fileHistory', JSON.stringify(fileHistory));
+            renderAllFiles();
+        }
+    }
+}
+
 if(data.qq && data.qq!==currentUserQQ){
     if(!registeredUsers[data.qq]){registeredUsers[data.qq]={name:data.name,game:data.game||'',verified:!!data.verified,role:data.role||''};}
     else{registeredUsers[data.qq].name=data.name;registeredUsers[data.qq].game=data.game||registeredUsers[data.qq].game;if(data.verified)registeredUsers[data.qq].verified=true;if(data.role)registeredUsers[data.qq].role=data.role;}
@@ -1119,6 +1171,7 @@ function deleteUserAccount() {
         auditLog.push({type:'删除账号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'主管手动删除',time:new Date().toLocaleString()});
         localStorage.setItem('auditLog',JSON.stringify(auditLog));
         
+        // 🔴 向全网广播“踢下线”指令
         if(mqttClient && mqttClient.connected) {
             mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
                 type: 'admin_action',
@@ -1401,11 +1454,14 @@ async function searchMusic(){const kw=document.getElementById('music-search').va
 function playMusic(id,name){const player=document.getElementById('music-player');player.src='https://music.163.com/song/media/outer/url?id='+id+'.mp3';player.play().catch(()=>alert('该歌曲可能需要VIP或无法播放'));}
 function exportData(){const data={channelHistory,privateHistory,fileHistory,registeredUsers,userStats,customLevels,rainbowNames,mutedUsers,bannedUsers};const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lechuang_backup_'+Date.now()+'.json';a.click();}
 function importData(file){if(!file)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(d.channelHistory)channelHistory=d.channelHistory;if(d.privateHistory)privateHistory=d.privateHistory;if(d.fileHistory)fileHistory=d.fileHistory;if(d.registeredUsers)registeredUsers=d.registeredUsers;if(d.userStats)userStats=d.userStats;if(d.customLevels)customLevels=d.customLevels;if(d.rainbowNames)rainbowNames=d.rainbowNames;if(d.mutedUsers)mutedUsers=d.mutedUsers;if(d.bannedUsers)bannedUsers=d.bannedUsers;localStorage.setItem('channelHistory',JSON.stringify(channelHistory));localStorage.setItem('privateHistory',JSON.stringify(privateHistory));localStorage.setItem('fileHistory',JSON.stringify(fileHistory));localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));localStorage.setItem('userStats',JSON.stringify(userStats));localStorage.setItem('customLevels',JSON.stringify(customLevels));localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));alert('导入成功，刷新后生效');}catch(err){alert('文件格式错误');}};r.readAsText(file);}
-function requestAllUsers() {
+function requestSync() {
     if(mqttClient && mqttClient.connected) {
-        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'request_all' }));
-        alert('已发送云端数据拉取请求，请稍等片刻后刷新查看！');
+        mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'request_sync', qq: currentUserQQ }));
     }
+}
+function requestAllUsers() {
+    requestSync();
+    alert('已发送云端数据拉取请求，请稍等片刻后刷新查看！');
 }
 </script>
 </body>
