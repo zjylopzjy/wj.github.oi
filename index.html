@@ -805,6 +805,13 @@ function addFriendFromProfile() {
     if(!profileCurrentQQ || profileCurrentQQ === currentUserQQ) return;
     if(allContacts.find(c => c.qq === profileCurrentQQ)) return;
 
+    // 🔴 核心修复：验证这个账号是否还在数据库里（有没有被主管删掉）
+    if (!registeredUsers[profileCurrentQQ]) {
+        alert('该账号已被管理员注销或删除，无法添加！');
+        document.getElementById('user-profile-modal').style.display='none';
+        return;
+    }
+
     const stats = userStats[profileCurrentQQ] || {name: '神秘用户'};
     const newFriend = {
         qq: profileCurrentQQ,
