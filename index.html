@@ -3,145 +3,150 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>乐创盟工作室官网 - 电脑版</title>
+<title>乐创盟工作室官网</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-body{background-color:#e9ecf0;height:100dvh;display:flex;justify-content:center;overflow:hidden;font-size:16px}
-#app{width:100%;max-width:1200px;height:100dvh;background-color:transparent;display:flex;flex-direction:column;position:relative;box-shadow:0 0 40px rgba(0,0,0,.15);background-size:cover;background-position:center;overflow:hidden;border-radius:0;margin:0 auto;}
-#login-page{position:absolute;top:0;left:0;width:100%;height:100%;background:#fff;z-index:999;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px}
-#login-page h2{margin-bottom:10px;color:#333;font-size:32px;}
-#login-page .sub{margin-bottom:30px;color:#888;font-size:15px}
-#login-page input{width:100%;max-width:400px;padding:16px;border:1px solid #ddd;border-radius:8px;font-size:17px;margin-bottom:15px;text-align:center;outline:none}
-#login-page button{width:100%;max-width:400px;padding:16px;background:#12b7f5;color:#fff;border:none;border-radius:8px;font-size:18px;cursor:pointer;font-weight:bold;}
-header{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid #e0e0e0;flex-shrink:0;z-index:10}
-.header-left{display:flex;align-items:center;gap:14px;cursor:pointer;}
-.my-avatar{width:48px;height:48px;border-radius:50%;background:#ddd;object-fit:cover}
-.my-info{display:flex;flex-direction:column}
-.my-name{font-weight:bold;font-size:18px;color:#222;display:flex;align-items:center;gap:6px}
-.my-status{font-size:13px;color:#888;display:flex;align-items:center;gap:5px}
-.online-dot{width:9px;height:9px;background:#00c800;border-radius:50%}
-.header-right{display:flex;align-items:center;gap:22px}
-.btn-plus{font-size:32px;color:#333;cursor:pointer;font-weight:300;line-height:1}
-.btn-settings{font-size:24px;color:#333;cursor:pointer}
-main{flex:1;overflow-y:auto;position:relative;background:transparent;z-index:5}
-.page{display:none;height:100%;flex-direction:column}
-.page.active{display:flex}
-.msg-list{display:flex;flex-direction:column;background:transparent;height:100%;overflow-y:auto;padding:8px 0;}
-.msg-item{display:flex;padding:16px 24px;align-items:center;cursor:pointer;border-bottom:1px solid rgba(240,240,240,.6);background:rgba(255,255,255,.85);backdrop-filter:blur(6px);margin:0 12px 4px 12px;border-radius:10px;}
-.msg-item:active{background:rgba(240,240,240,.95)}
-.msg-item .avatar{width:56px;height:56px;border-radius:50%;margin-right:18px;background:#eee;object-fit:cover}
-.msg-content{flex:1;display:flex;flex-direction:column;overflow:hidden}
-.msg-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
-.msg-name{font-size:17px;font-weight:bold;color:#222;display:flex;align-items:center;gap:6px}
-.msg-time{font-size:13px;color:#999}
-.msg-bottom{font-size:15px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat-header{height:60px;display:flex;align-items:center;padding:0 24px;border-bottom:1px solid #e0e0e0;background:rgba(248,249,250,.92);backdrop-filter:blur(6px);font-weight:bold;flex-shrink:0;font-size:18px;}
-.back-btn{margin-right:18px;cursor:pointer;font-size:22px;padding:6px}
-.chat-container{flex:1;padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
-.msg-bubble{max-width:65%;padding:12px 18px;border-radius:14px;font-size:16px;line-height:1.55;word-wrap:break-word}
-.msg-bubble.ai{background:rgba(255,255,255,.92);color:#222;align-self:flex-start;border-top-left-radius:4px}
-.msg-bubble.me{background:#12b7f5;color:#fff;align-self:flex-end;border-top-right-radius:4px}
-.input-area{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);padding:14px 20px;display:flex;gap:14px;align-items:flex-end;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
-.input-box{flex:1;height:46px;padding:12px 16px;border:1px solid #ccc;border-radius:10px;resize:none;outline:none;font-size:16px;background:rgba(255,255,255,.9)}
-.btn-send{background:#12b7f5;color:#fff;border:none;border-radius:10px;padding:0 28px;height:46px;font-weight:bold;cursor:pointer;font-size:16px;}
-footer{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom);background:rgba(248,249,250,.94);backdrop-filter:blur(12px);display:flex;border-top:1px solid #e0e0e0;flex-shrink:0;z-index:10}
-.tab-btn{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:14px;color:#888;cursor:pointer;gap:2px;padding:10px 0;}
-.tab-btn.active{color:#12b7f5;font-weight:bold}
-.feed-header{height:60px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid #e0e0e0;flex-shrink:0;font-size:18px;}
-.feed-header-title{font-weight:bold}
-#mqtt-status{font-size:13px;padding:3px 10px;border-radius:6px;background:#eee;color:#555}
-.publish-box{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);padding:18px 24px;margin:12px 24px 10px 24px;border-radius:12px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.04);}
-.publish-input{flex:1;padding:12px 16px;border:1px solid #ccc;border-radius:8px;outline:none;resize:none;height:46px;min-width:200px;background:rgba(255,255,255,.9);font-size:16px;}
-.publish-img-btn{padding:0 20px;height:46px;line-height:46px;background:rgba(240,240,240,.95);border-radius:8px;cursor:pointer;font-size:15px;color:#333;display:flex;align-items:center}
-.publish-btn{padding:0 28px;height:46px;background:#12b7f5;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:bold;font-size:16px;}
-#image-preview{width:100%;margin-top:10px;display:none;position:relative}
-#image-preview img{height:100px;border-radius:6px;border:1px solid #eee;object-fit:cover}
-#image-preview .remove-img{position:absolute;top:-6px;left:94px;background:red;color:#fff;border-radius:50%;width:20px;height:20px;font-size:14px;text-align:center;line-height:20px;cursor:pointer}
-#page-channel,#page-file{background:transparent;overflow-y:auto}
-#feed-container,#file-container{padding:0 24px 24px 24px!important;}
-.post-card{background:rgba(255,255,255,.9);backdrop-filter:blur(8px);margin-bottom:14px;padding:20px;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.04);border:1px solid rgba(255,255,255,.6);}
-.post-user{display:flex;align-items:center;margin-bottom:12px;cursor:pointer;}
-.post-avatar{width:46px;height:46px;border-radius:50%;background:#ccc;margin-right:14px;object-fit:cover}
-.post-name{font-weight:bold;font-size:16px;color:#222;display:flex;align-items:center;gap:6px}
-.post-text{font-size:16px;color:#222;line-height:1.6;margin-bottom:12px}
-.contact-list{background:transparent;flex:1;overflow-y:auto;padding:12px 24px;}
-.contact-item{display:flex;padding:16px 20px;align-items:center;border-bottom:1px solid rgba(240,240,240,.6);cursor:pointer;background:rgba(255,255,255,.85);backdrop-filter:blur(6px);margin-bottom:6px;border-radius:12px;}
-.contact-item:active{background:rgba(240,240,240,.95)}
-.contact-avatar{width:52px;height:52px;border-radius:50%;margin-right:18px;object-fit:cover;background:#eee}
-.contact-name{font-size:17px;color:#222;font-weight:500;display:flex;align-items:center;gap:6px}
-.file-purpose{font-size:14px;color:#555;margin-top:6px;line-height:1.5;background:rgba(248,249,250,.9);padding:8px 12px;border-radius:8px}
-.file-meta{font-size:13px;color:#999;margin-top:8px;line-height:1.6}
-.file-download{display:inline-block;margin-top:10px;padding:8px 18px;background:rgba(232,240,254,.95);color:#12b7f5;border-radius:8px;text-decoration:none;font-size:14px;font-weight:500;}
-.verified-badge{display:inline-flex;align-items:center;justify-content:center;background:#12b7f5;color:#fff;font-size:11px;font-weight:bold;border-radius:50%;width:18px;height:18px;line-height:1;flex-shrink:0}
-.verified-label{display:inline-block;background:#12b7f5;color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:5px;vertical-align:middle}
-.ai-tag{background:#12b7f5;color:#fff;font-size:11px;padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:middle;}
-.rainbow-name{background:linear-gradient(90deg,#ff0000,#ff7f00,#ffff00,#00ff00,#00ffff,#0000ff,#8b00ff);background-size:300% 100%;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;color:transparent!important;animation:rainbowmove 3s linear infinite;font-weight:bold;}
-@keyframes rainbowmove{0%{background-position:0 0}100%{background-position:300% 0}}
-.music-box{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border-radius:14px;padding:20px;margin-bottom:16px}
-.music-box input{width:100%;padding:12px 16px;border:1px solid #ccc;border-radius:8px;margin-bottom:10px;outline:none;background:rgba(255,255,255,.9);font-size:16px;}
-.music-list-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee;font-size:15px;cursor:pointer}
-#user-profile-modal{background:rgba(0,0,0,.55);backdrop-filter:blur(3px);}
-.profile-card{background:rgba(30,30,30,.8);backdrop-filter:blur(20px);color:#fff;width:420px;border-radius:20px;padding:30px 28px;display:flex;flex-direction:column;align-items:center;position:relative;box-shadow:0 16px 48px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12)}
-.profile-avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.25);margin-bottom:18px}
-.profile-name{font-size:22px;font-weight:bold;margin-bottom:6px;display:flex;align-items:center;gap:8px}
-.profile-qq{font-size:14px;color:#bbb;margin-bottom:18px}
-.profile-level{background:linear-gradient(90deg,#ff8a00,#e52e71);padding:5px 16px;border-radius:24px;font-size:14px;font-weight:bold;color:#fff;margin-bottom:18px}
-.profile-stats{display:flex;width:100%;justify-content:space-around;text-align:center;font-size:14px;color:#ccc;border-top:1px solid rgba(255,255,255,.12);padding-top:18px;}
-.profile-stat-num{font-size:22px;font-weight:bold;color:#fff;margin-bottom:6px}
-.close-profile{position:absolute;top:12px;right:18px;font-size:28px;color:#aaa;cursor:pointer}
-.modal{display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);backdrop-filter:blur(2px);z-index:100;justify-content:center;align-items:center}
-.modal-content{background:rgba(255,255,255,.96);backdrop-filter:blur(12px);width:500px;max-height:90vh;overflow-y:auto;border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:18px;box-shadow:0 12px 40px rgba(0,0,0,.2);}
-.form-group{display:flex;flex-direction:column;gap:6px}
-.form-group label{font-size:15px;color:#555;font-weight:500}
-.form-group input,.form-group textarea{padding:12px 16px;border:1px solid #ccc;border-radius:8px;outline:none;font-family:inherit;background:rgba(255,255,255,.9);font-size:16px;}
-.modal-btns{display:flex;gap:14px;margin-top:12px}
-.modal-btns button{flex:1;padding:14px;border:none;border-radius:8px;cursor:pointer;font-size:17px;font-weight:500;}
-.btn-cancel{background:#eee;color:#333}
-.btn-confirm{background:#12b7f5;color:#fff}
-.my-page{padding:24px;overflow-y:auto;flex:1}
-.my-card{background:rgba(255,255,255,.92);backdrop-filter:blur(6px);border-radius:16px;padding:28px;margin-bottom:18px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.04);}
-.my-big-avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;margin:0 auto 14px;display:block;background:#ddd}
-.my-qq{color:#888;font-size:15px;margin-bottom:8px}
-.my-btn{width:100%;padding:16px;border:none;border-radius:10px;background:rgba(18,183,245,.92);color:#fff;font-size:16px;cursor:pointer;margin-bottom:12px;backdrop-filter:blur(6px);font-weight:500;}
-.my-btn.gray{background:rgba(240,240,240,.95);color:#333}
-.my-btn.danger{background:rgba(255,59,48,.92)}
-.admin-btn{background:linear-gradient(90deg,#12b7f5,#0099ff);color:#fff;font-weight:bold}
-#human-check-overlay{position:fixed;inset:0;background:#f2f3f7;z-index:99999;display:flex;justify-content:center;align-items:center;}
-#human-check-overlay.hidden{display:none;}
-.flip-box{width:360px;perspective:1000px;}
-.flip-inner{position:relative;width:100%;height:130px;transition:transform .7s ease;transform-style:preserve-3d;}
-.flip-box.flipped .flip-inner{transform:rotateY(180deg);}
-.flip-front,.flip-back{position:absolute;width:100%;height:100%;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.12);backface-visibility:hidden;-webkit-backface-visibility:hidden;}
-.flip-front{display:flex;align-items:center;padding:0 24px;cursor:pointer;z-index:2;}
-.checkbox{width:30px;height:30px;border:2px solid #c0c4cc;border-radius:5px;margin-right:16px;position:relative;}
-.tick{position:absolute;top:50%;left:50%;width:20px;height:11px;transform:translate(-50%,-60%) rotate(-45deg);}
-.tick::before,.tick::after{content:'';position:absolute;background-color:#52c41a;}
-.tick::before{width:2px;height:0;left:0;bottom:0;transition:height .3s ease .1s;}
-.tick::after{width:0;height:2px;left:0;bottom:0;transition:width .4s ease;}
-.checkbox.active{border-color:#52c41a;}
-.checkbox.active .tick::before{height:11px;}
-.checkbox.active .tick::after{width:20px;}
-.flip-front .text{font-size:17px;color:#333;}
-.flip-back{transform:rotateY(180deg);height:auto;min-height:340px;padding:24px;display:flex;flex-direction:column;justify-content:center;cursor:default;}
-#codeCanvas{width:260px;height:90px;margin:0 auto 18px;border-radius:10px;cursor:pointer;}
-.inp{width:100%;height:48px;padding:0 16px;border:1px solid #e5e6eb;border-radius:10px;font-size:16px;outline:none;margin-bottom:16px;}
-.btn-wrap{display:flex;gap:12px;}
-.btn{flex:1;height:44px;border:none;border-radius:10px;font-size:15px;cursor:pointer;}
-.submit{background:#409eff;color:#fff;}
-.refresh{background:#f5f7fa;}
-.msg{height:22px;line-height:22px;font-size:14px;color:#f53f3f;text-align:center;margin-top:12px;}
-.success-pop{position:fixed;inset:0;background:rgba(255,255,255,.96);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:100000;}
-.success-pop.show{display:flex;}
-.circle{width:0;height:0;border-radius:50%;background:#52c41a;display:flex;align-items:center;justify-content:center;transition:all .6s cubic-bezier(.34,1.56,.64,1);}
-.circle-tick{color:#fff;font-size:0;transition:font-size .4s .3s ease;}
-.success-pop.show .circle{width:90px;height:90px;}
-.success-pop.show .circle-tick{font-size:46px;}
-.success-txt{font-size:22px;margin:28px 0;color:#333;}
-.enter-btn{padding:14px 48px;background:#52c41a;color:#fff;border:none;border-radius:10px;font-size:17px;cursor:pointer;}
-::-webkit-scrollbar{width:8px;height:8px;}
-::-webkit-scrollbar-thumb{background:#c0c4cc;border-radius:4px;}
-::-webkit-scrollbar-track{background:transparent;}
+/* ---------------- 基础重置与变量 ---------------- */
+:root {
+    --primary: #00d2ff;
+    --primary-gradient: linear-gradient(135deg, #00d2ff 0%, #3a7bd5 100%);
+    --bg-color: #f0f2f5;
+    --glass-bg: rgba(255, 255, 255, 0.85);
+    --glass-border: rgba(255, 255, 255, 0.5);
+    --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.1);
+    --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.15);
+    --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+body { background-color: var(--bg-color); background-image: radial-gradient(circle at 10% 20%, rgba(0, 210, 255, 0.1) 0%, transparent 40%), radial-gradient(circle at 90% 80%, rgba(58, 123, 213, 0.1) 0%, transparent 40%); height: 100dvh; display: flex; justify-content: center; overflow: hidden; font-size: 16px; }
+
+/* ---------------- 动画库 ---------------- */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes popIn { 0% { opacity: 0; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0, 210, 255, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(0, 210, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 210, 255, 0); } }
+@keyframes rainbowmove { 0% { background-position: 0 0; } 100% { background-position: 300% 0; } }
+
+/* ---------------- 整体框架 ---------------- */
+#app { width: 100%; max-width: 1200px; height: 100dvh; background-color: transparent; display: flex; flex-direction: column; position: relative; box-shadow: var(--shadow-lg); background-size: cover; background-position: center; overflow: hidden; margin: 0 auto; animation: fadeIn 0.5s ease; }
+
+/* ---------------- 登录页 ---------------- */
+#login-page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 999; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; animation: fadeIn 0.8s ease; }
+#login-page h2 { margin-bottom: 10px; background: var(--primary-gradient); -webkit-background-clip: text; color: transparent; font-size: 36px; font-weight: 800; letter-spacing: 2px; }
+#login-page .sub { margin-bottom: 40px; color: #888; font-size: 15px; }
+#login-page input { width: 100%; max-width: 400px; padding: 16px; border: 2px solid #eee; border-radius: 12px; font-size: 17px; margin-bottom: 18px; text-align: center; outline: none; transition: var(--transition); background: #fafafa; }
+#login-page input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 4px rgba(0, 210, 255, 0.1); transform: translateY(-2px); }
+#login-page button { width: 100%; max-width: 400px; padding: 16px; background: var(--primary-gradient); color: #fff; border: none; border-radius: 12px; font-size: 18px; cursor: pointer; font-weight: bold; transition: var(--transition); box-shadow: var(--shadow-sm); }
+#login-page button:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0, 210, 255, 0.3); }
+#login-page button:active { transform: translateY(0); }
+
+/* ---------------- 顶部栏与底部栏 ---------------- */
+header { height: 70px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--glass-border); flex-shrink: 0; z-index: 10; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02); }
+.header-left { display: flex; align-items: center; gap: 14px; cursor: pointer; transition: var(--transition); padding: 5px; border-radius: 12px; }
+.header-left:hover { background: rgba(0, 0, 0, 0.03); }
+.my-avatar { width: 48px; height: 48px; border-radius: 50%; background: #ddd; object-fit: cover; border: 2px solid #fff; box-shadow: var(--shadow-sm); }
+.my-name { font-weight: bold; font-size: 18px; color: #222; display: flex; align-items: center; gap: 6px; }
+.my-status { font-size: 13px; color: #888; display: flex; align-items: center; gap: 5px; }
+.online-dot { width: 10px; height: 10px; background: #00c800; border-radius: 50%; animation: pulse 2s infinite; }
+.header-right { display: flex; align-items: center; gap: 22px; }
+.btn-plus { font-size: 32px; color: #333; cursor: pointer; font-weight: 300; line-height: 1; transition: var(--transition); }
+.btn-plus:hover { transform: rotate(90deg) scale(1.1); color: var(--primary); }
+.btn-settings { font-size: 24px; color: #333; cursor: pointer; transition: var(--transition); }
+.btn-settings:hover { transform: rotate(45deg) scale(1.1); color: var(--primary); }
+
+footer { height: auto; min-height: 68px; padding-bottom: env(safe-area-inset-bottom); background: var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); display: flex; border-top: 1px solid var(--glass-border); flex-shrink: 0; z-index: 10; box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.02); }
+.tab-btn { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 13px; color: #888; cursor: pointer; gap: 4px; padding: 10px 0; transition: var(--transition); position: relative; }
+.tab-btn.active { color: var(--primary); font-weight: bold; transform: translateY(-2px); }
+.tab-btn.active::after { content: ''; position: absolute; bottom: 4px; width: 20px; height: 3px; background: var(--primary-gradient); border-radius: 3px; animation: popIn 0.3s ease; }
+
+/* ---------------- 页面通用 ---------------- */
+main { flex: 1; overflow-y: auto; position: relative; background: transparent; z-index: 5; perspective: 1000px; }
+.page { display: none; height: 100%; flex-direction: column; }
+.page.active { display: flex; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+/* ---------------- 列表卡片 (消息/联系人/文件/广场) ---------------- */
+.msg-list { display: flex; flex-direction: column; background: transparent; height: 100%; overflow-y: auto; padding: 12px 0; }
+.msg-item { display: flex; padding: 16px 20px; align-items: center; cursor: pointer; background: var(--glass-bg); backdrop-filter: blur(10px); margin: 0 16px 10px 16px; border-radius: 16px; box-shadow: var(--shadow-sm); border: 1px solid var(--glass-border); transition: var(--transition); animation: slideUp 0.4s ease backwards; }
+.msg-item:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); background: #fff; }
+.msg-item .avatar { width: 56px; height: 56px; border-radius: 50%; margin-right: 18px; background: #eee; object-fit: cover; }
+.msg-name { font-size: 17px; font-weight: bold; color: #222; display: flex; align-items: center; gap: 6px; }
+.msg-time { font-size: 12px; color: #999; }
+.msg-bottom { font-size: 14px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+
+.contact-item { display: flex; padding: 16px 20px; align-items: center; cursor: pointer; background: var(--glass-bg); backdrop-filter: blur(10px); margin-bottom: 10px; border-radius: 16px; box-shadow: var(--shadow-sm); border: 1px solid var(--glass-border); transition: var(--transition); animation: slideUp 0.4s ease backwards; }
+.contact-item:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); background: #fff; }
+.contact-avatar { width: 52px; height: 52px; border-radius: 50%; margin-right: 18px; object-fit: cover; background: #eee; }
+.contact-name { font-size: 17px; color: #222; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+
+.post-card { background: var(--glass-bg); backdrop-filter: blur(10px); margin-bottom: 14px; padding: 20px; border-radius: 16px; box-shadow: var(--shadow-sm); border: 1px solid var(--glass-border); transition: var(--transition); animation: slideUp 0.4s ease backwards; }
+.post-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); background: #fff; }
+.post-avatar { width: 48px; height: 48px; border-radius: 50%; background: #ccc; margin-right: 14px; object-fit: cover; cursor: pointer; transition: var(--transition); }
+.post-avatar:hover { transform: scale(1.1); box-shadow: 0 0 10px rgba(0, 210, 255, 0.5); }
+
+/* ---------------- 聊天区域 ---------------- */
+.chat-container { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.msg-bubble { max-width: 70%; padding: 12px 18px; border-radius: 16px; font-size: 15px; line-height: 1.6; word-wrap: break-word; box-shadow: var(--shadow-sm); animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+.msg-bubble.ai { background: #fff; color: #333; align-self: flex-start; border-bottom-left-radius: 4px; }
+.msg-bubble.me { background: var(--primary-gradient); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+
+/* ---------------- 输入区与按钮 ---------------- */
+.input-area { background: var(--glass-bg); backdrop-filter: blur(16px); padding: 14px 20px; display: flex; gap: 14px; align-items: flex-end; border-top: 1px solid var(--glass-border); flex-shrink: 0; z-index: 10; }
+.input-box { flex: 1; height: 46px; padding: 12px 16px; border: 1px solid #ddd; border-radius: 12px; resize: none; outline: none; font-size: 15px; background: #f9f9f9; transition: var(--transition); }
+.input-box:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.1); }
+.btn-send { background: var(--primary-gradient); color: #fff; border: none; border-radius: 12px; padding: 0 28px; height: 46px; font-weight: bold; cursor: pointer; transition: var(--transition); box-shadow: var(--shadow-sm); }
+.btn-send:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0, 210, 255, 0.3); }
+.btn-send:active { transform: scale(0.95); }
+
+.publish-box { background: var(--glass-bg); backdrop-filter: blur(10px); padding: 16px 20px; margin: 12px 16px 10px 16px; border-radius: 16px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; flex-shrink: 0; box-shadow: var(--shadow-sm); border: 1px solid var(--glass-border); }
+.publish-input { flex: 1; padding: 12px 16px; border: 1px solid #ddd; border-radius: 10px; outline: none; height: 46px; min-width: 200px; background: #f9f9f9; font-size: 15px; transition: var(--transition); }
+.publish-input:focus { border-color: var(--primary); background: #fff; }
+.publish-btn { padding: 0 24px; height: 46px; background: var(--primary-gradient); color: #fff; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; transition: var(--transition); box-shadow: var(--shadow-sm); }
+.publish-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0, 210, 255, 0.3); }
+.publish-img-btn { padding: 0 18px; height: 46px; line-height: 46px; background: #f0f0f0; border-radius: 10px; cursor: pointer; font-size: 14px; color: #333; display: flex; align-items: center; transition: var(--transition); }
+.publish-img-btn:hover { background: #e0e0e0; }
+
+/* ---------------- 弹窗与动画 ---------------- */
+.modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 100; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s ease; }
+.modal[style*="display: flex"] { opacity: 1; }
+.modal-content { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 18px; box-shadow: var(--shadow-lg); border: 1px solid var(--glass-border); animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+.form-group label { font-size: 14px; color: #555; font-weight: 600; margin-bottom: 6px; }
+.form-group input, .form-group textarea { padding: 14px 16px; border: 1px solid #ddd; border-radius: 10px; outline: none; font-family: inherit; background: #f9f9f9; transition: var(--transition); }
+.form-group input:focus, .form-group textarea:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.1); }
+.modal-btns button { flex: 1; padding: 14px; border: none; border-radius: 10px; cursor: pointer; font-size: 16px; font-weight: 600; transition: var(--transition); }
+.btn-cancel { background: #eee; color: #333; }
+.btn-cancel:hover { background: #ddd; }
+.btn-confirm { background: var(--primary-gradient); color: #fff; box-shadow: var(--shadow-sm); }
+.btn-confirm:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0, 210, 255, 0.3); }
+
+/* ---------------- 个人资料弹窗专属 ---------------- */
+.profile-card { background: rgba(30, 30, 30, 0.85); backdrop-filter: blur(25px); color: #fff; width: 90%; max-width: 420px; border-radius: 24px; padding: 30px 28px; display: flex; flex-direction: column; align-items: center; position: relative; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.15); animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+.profile-avatar { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255, 255, 255, 0.3); margin-bottom: 18px; box-shadow: 0 0 20px rgba(0, 210, 255, 0.4); }
+.profile-name { font-size: 24px; font-weight: bold; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.profile-level { background: linear-gradient(90deg, #ff8a00, #e52e71); padding: 6px 18px; border-radius: 24px; font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(229, 46, 113, 0.4); }
+.profile-stats { display: flex; width: 100%; justify-content: space-around; text-align: center; font-size: 14px; color: #aaa; border-top: 1px solid rgba(255, 255, 255, 0.15); padding-top: 20px; }
+.profile-stat-num { font-size: 22px; font-weight: bold; color: #fff; margin-bottom: 6px; text-shadow: 0 2px 10px rgba(255,255,255,0.2); }
+
+/* ---------------- 其他细节优化 ---------------- */
+.verified-badge { display: inline-flex; align-items: center; justify-content: center; background: var(--primary-gradient); color: #fff; font-size: 11px; font-weight: bold; border-radius: 50%; width: 18px; height: 18px; flex-shrink: 0; box-shadow: 0 2px 5px rgba(0, 210, 255, 0.4); }
+.verified-label { display: inline-block; background: var(--primary-gradient); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 6px; margin-left: 6px; vertical-align: middle; box-shadow: 0 2px 5px rgba(0, 210, 255, 0.3); }
+.ai-tag { background: var(--primary-gradient); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 6px; margin-left: 6px; vertical-align: middle; box-shadow: 0 2px 5px rgba(0, 210, 255, 0.3); }
+.rainbow-name { background: linear-gradient(90deg, #ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #8b00ff); background-size: 300% 100%; -webkit-background-clip: text !important; background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; animation: rainbowmove 3s linear infinite; font-weight: bold; }
+
+/* 按钮通用类 */
+.my-btn { width: 100%; padding: 16px; border: none; border-radius: 12px; background: var(--primary-gradient); color: #fff; font-size: 16px; cursor: pointer; margin-bottom: 12px; font-weight: 600; transition: var(--transition); box-shadow: var(--shadow-sm); }
+.my-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0, 210, 255, 0.3); }
+.my-btn:active { transform: scale(0.98); }
+.my-btn.gray { background: #f0f0f0; color: #333; box-shadow: none; }
+.my-btn.gray:hover { background: #e0e0e0; transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.my-btn.danger { background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%); box-shadow: 0 4px 15px rgba(255, 65, 108, 0.3); }
+.my-btn.danger:hover { box-shadow: 0 6px 20px rgba(255, 65, 108, 0.4); }
+
+/* 滚动条美化 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.15); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.3); }
+::-webkit-scrollbar-track { background: transparent; }
 </style>
 </head><body>
 <div id="human-check-overlay">
@@ -175,7 +180,7 @@ footer{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom);ba
 <input type="number" id="qq-input" placeholder="请输入你的 QQ 号">
 <input type="text" id="username-input" placeholder="请输入你的昵称" maxlength="12">
 <input type="text" id="game-input" placeholder="请输入你的游戏名" maxlength="20">
-<button onclick="login()">登录</button>
+<button onclick="login()">立即登录</button>
 </div>
 <header id="main-header">
 <div class="header-left" onclick="switchTab('my')">
@@ -198,7 +203,7 @@ footer{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom);ba
 <div class="msg-list" id="msg-list-container"></div>
 </div><div id="page-channel" class="page">
 <div class="feed-header">
-<div class="feed-header-title">大广场 · <span id="online-count" style="color:#12b7f5;font-size:15px;">0 人在线</span></div>
+<div class="feed-header-title">大广场 · <span id="online-count" style="color:var(--primary);font-size:15px;">0 人在线</span></div>
 <div id="mqtt-status">连接中...</div>
 </div>
 <div class="publish-box">
@@ -210,25 +215,25 @@ footer{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom);ba
 <div class="remove-img" onclick="removeImage()">×</div>
 </div>
 </div>
-<div id="feed-container" style="flex:1;overflow-y:auto;padding:0 24px 10px 24px;"></div>
+<div id="feed-container" style="flex:1;overflow-y:auto;padding:0 16px 10px 16px;"></div>
 </div><div id="page-file" class="page">
 <div class="feed-header">
 <div class="feed-header-title">📁 文件中心</div>
 </div>
-<div class="publish-box" style="flex-direction:column;align-items:stretch;margin:12px 24px;">
+<div class="publish-box" style="flex-direction:column;align-items:stretch;margin:12px 16px;">
 <input type="text" class="publish-input" id="file-purpose" placeholder="请输入文件说明（这个文件是干什么的，必填）" style="width:100%;margin-bottom:8px;">
 <div style="display:flex;gap:10px;flex-wrap:wrap;">
 <label class="publish-img-btn">📎 选择文件<input type="file" id="file-upload-input" style="display:none;" onchange="handleFileUpload(event)"></label>
 <button class="publish-btn" onclick="uploadFile()">上传文件</button>
 </div>
-<div id="file-selected-name" style="font-size:14px;color:#12b7f5;margin-top:8px;display:none;"></div>
+<div id="file-selected-name" style="font-size:14px;color:var(--primary);margin-top:8px;display:none;"></div>
 </div>
-<div id="file-container" style="flex:1;overflow-y:auto;padding:0 24px 10px 24px;"></div>
+<div id="file-container" style="flex:1;overflow-y:auto;padding:0 16px 10px 16px;"></div>
 </div><div id="page-contact" class="page">
 <div class="feed-header"><div class="feed-header-title">联系人</div></div>
-<div style="padding: 12px 24px; background: transparent; flex-shrink:0; display:flex; gap:10px;">
-    <input type="text" id="contact-search" placeholder="搜索联系人昵称或QQ号..." oninput="renderContacts()" style="flex:1; padding:12px 16px; border:1px solid #ddd; border-radius:8px; outline:none; font-size:15px; background:rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.04);">
-    <button onclick="requestAllUsers()" style="padding:0 20px; background:#12b7f5; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">刷新</button>
+<div style="padding: 12px 16px; background: transparent; flex-shrink:0; display:flex; gap:10px;">
+    <input type="text" id="contact-search" placeholder="搜索联系人昵称或QQ号..." oninput="renderContacts()" style="flex:1; padding:12px 16px; border:1px solid #ddd; border-radius:10px; outline:none; font-size:15px; background:#fff; box-shadow:var(--shadow-sm); transition:var(--transition);">
+    <button onclick="requestAllUsers()" style="padding:0 20px; background:var(--primary-gradient); color:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:bold; box-shadow:var(--shadow-sm); transition:var(--transition);">刷新</button>
 </div>
 <div class="contact-list" id="contact-list-container" style="padding-top:0;"></div>
 </div>
@@ -238,23 +243,23 @@ footer{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom);ba
 <div id="page-my" class="page">
 <div class="feed-header"><div class="feed-header-title">我的</div></div>
 <div class="my-page">
-<div class="my-card">
-<img id="my-big-avatar" class="my-big-avatar" src="">
-<div id="my-big-name" style="font-weight:bold;font-size:20px;">用户</div>
-<div class="my-qq" id="my-big-qq">QQ：</div>
+<div class="my-card" style="background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-radius:20px;padding:28px;margin-bottom:18px;text-align:center;box-shadow:var(--shadow-md);border:1px solid var(--glass-border);">
+<img id="my-big-avatar" class="my-big-avatar" style="width:100px;height:100px;border-radius:50%;object-fit:cover;margin:0 auto 14px;display:block;background:#ddd;box-shadow:0 4px 15px rgba(0,0,0,0.1);">
+<div id="my-big-name" style="font-weight:bold;font-size:22px;color:#222;">用户</div>
+<div class="my-qq" id="my-big-qq" style="color:#888;font-size:15px;margin-top:6px;">QQ：</div>
 </div>
 <button class="my-btn gray" onclick="openAvatarModal()">更换头像</button>
 <button class="my-btn gray" onclick="openBgModal()">自定义背景（图片/视频）</button>
-<div class="music-box">
-<div style="font-weight:bold;margin-bottom:10px;font-size:16px;">🎵 音乐播放器</div>
-<input type="text" id="music-search" placeholder="搜索歌曲或输入歌名">
+<div class="music-box" style="background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow-sm);border:1px solid var(--glass-border);">
+<div style="font-weight:bold;margin-bottom:10px;font-size:16px;color:#333;">🎵 音乐播放器</div>
+<input type="text" id="music-search" placeholder="搜索歌曲或输入歌名" style="width:100%;padding:12px 16px;border:1px solid #ddd;border-radius:10px;margin-bottom:10px;outline:none;background:#f9f9f9;font-size:15px;transition:var(--transition);">
 <button class="my-btn" onclick="searchMusic()">搜索播放</button>
-<audio id="music-player" controls style="width:100%;margin-top:10px;"></audio>
+<audio id="music-player" controls style="width:100%;margin-top:10px;border-radius:10px;"></audio>
 <div id="music-results"></div>
 </div>
 <button class="my-btn gray" onclick="exportData()">📤 导出聊天数据到手机</button>
 <label class="my-btn gray" style="display:block;text-align:center;">📥 从手机导入数据<input type="file" accept="application/json" style="display:none;" onchange="importData(this.files[0])"></label>
-<button class="my-btn admin-btn" id="admin-main-btn" onclick="handleAdminClick()">管理员特权</button>
+<button class="my-btn admin-btn" id="admin-main-btn" onclick="handleAdminClick()" style="background:var(--primary-gradient);color:#fff;box-shadow:0 4px 15px rgba(0,210,255,0.3);">管理员特权</button>
 <div id="admin-panel" style="display:none;"></div>
 <button class="my-btn danger" onclick="logout()">退出登录</button>
 </div>
@@ -276,16 +281,16 @@ footer{height:auto;min-height:60px;padding-bottom:env(safe-area-inset-bottom);ba
 <div id="custom-level-modal" class="modal"><div class="modal-content"><h3 style="text-align:center;">自定义等级</h3><div class="form-group"><label>用户 QQ（留空则修改自己）</label><input type="text" id="level-target-qq" placeholder="输入QQ号"></div><div class="form-group"><label>等级数值（1-999）</label><input type="number" id="level-value-input" min="1" max="999" placeholder="例如：50"></div><div class="form-group"><label>等级名称</label><input type="text" id="level-name-input" placeholder="例如：传奇王者"></div><div class="modal-btns"><button class="btn-cancel" onclick="document.getElementById('custom-level-modal').style.display='none'">取消</button><button class="btn-confirm" onclick="saveCustomLevel()">保存</button></div></div></div>
 <div id="user-profile-modal" class="modal">
 <div class="profile-card">
-<div class="close-profile" onclick="document.getElementById('user-profile-modal').style.display='none'">×</div>
+<div class="close-profile" onclick="document.getElementById('user-profile-modal').style.display='none'" style="position:absolute;top:16px;right:20px;font-size:28px;color:rgba(255,255,255,0.6);cursor:pointer;transition:var(--transition);" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,0.6)'">×</div>
 <img id="profile-avatar" class="profile-avatar" src="">
 <div id="profile-name" class="profile-name">用户</div>
-<div id="profile-qq" class="profile-qq">QQ：</div>
+<div id="profile-qq" class="profile-qq" style="font-size:14px;color:#aaa;margin-bottom:18px;">QQ：</div>
 <div id="profile-level" class="profile-level">Lv.1 新手</div>
 <div class="profile-stats">
 <div><div id="profile-msg-count" class="profile-stat-num">0</div><div>发布消息</div></div>
 <div><div id="profile-file-count" class="profile-stat-num">0</div><div>上传文件</div></div>
 </div>
-<button id="profile-add-friend-btn" class="my-btn" style="margin-top:20px; display:none;" onclick="addFriendFromProfile()">➕ 添加到联系人</button>
+<button id="profile-add-friend-btn" class="my-btn" style="margin-top:24px; display:none;" onclick="addFriendFromProfile()">➕ 添加到联系人</button>
 </div>
 </div>
 </div><script>
@@ -551,7 +556,6 @@ mqttClient.subscribe(MQTT_FILE_TOPIC);
 mqttClient.subscribe('my_chat_v7_private_');
 startHeartbeat();
 broadcastSelf();
-// 🔴 上线时主动请求同步数据
 requestSync();
 });
 mqttClient.on('message',(topic,message)=>{try{const data=JSON.parse(message.toString());
@@ -625,12 +629,11 @@ if(data.type === 'admin_action') {
         }
     }
 }
-// 🔴 处理数据同步请求
 if (data.type === 'request_sync') {
     if (data.qq !== currentUserQQ) {
-        broadcastSelf(); // 让对方看到自己
-        const recentChannel = channelHistory.slice(-20); // 发最近的 20 条广场
-        const recentFiles = fileHistory.slice(-10);      // 发最近的 10 个文件
+        broadcastSelf(); 
+        const recentChannel = channelHistory.slice(-20); 
+        const recentFiles = fileHistory.slice(-10);      
         mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
             type: 'respond_sync',
             target: data.qq,
@@ -639,7 +642,6 @@ if (data.type === 'request_sync') {
         }));
     }
 }
-// 🔴 接收并合并数据
 if (data.type === 'respond_sync' && data.target === currentUserQQ) {
     let needRenderFeed = false;
     let needRenderFile = false;
@@ -791,22 +793,22 @@ const card=document.createElement('div');card.className='post-card';card.dataset
 const isRainbow = rainbowNames.includes(data.qq) || (data.rainbowList && data.rainbowList.includes(data.qq));
 const nameClass = isRainbow ? 'rainbow-name' : '';
 const alignStyle=isMine?'align-items:flex-end;':'align-items:flex-start;';
-const bgStyle=isMine?'background:#12b7f5;color:#fff;margin-left:auto;':'background:rgba(255,255,255,.95);color:#222;';
-let imgHtml=data.image?`<img src="${data.image}" style="width:100%;border-radius:8px;margin-top:8px;">`:'';
+const bgStyle=isMine?'background:var(--primary-gradient);color:#fff;margin-left:auto;box-shadow:0 4px 15px rgba(0,210,255,0.3);':'background:#fff;color:#222;';
+let imgHtml=data.image?`<img src="${data.image}" style="width:100%;border-radius:10px;margin-top:10px;box-shadow:var(--shadow-sm);">`:'';
 const showAvatar = data.isAI ? data.avatar : getAvatarUrl(data.qq);
 let vBadge = '';
 if (isVerifiedUser(data.qq) || data.verified === true) {
-    vBadge = `<span style="display:inline-flex;align-items:center;justify-content:center;background:#12b7f5;color:#fff;font-size:11px;font-weight:bold;border-radius:50%;width:16px;height:16px;margin-left:5px;vertical-align:middle;" title="官方认证">✓</span><span style="display:inline-block;background:#12b7f5;color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:5px;vertical-align:middle;">官方认证</span>`;
+    vBadge = `<span style="display:inline-flex;align-items:center;justify-content:center;background:var(--primary-gradient);color:#fff;font-size:11px;font-weight:bold;border-radius:50%;width:16px;height:16px;margin-left:5px;vertical-align:middle;" title="官方认证">✓</span><span style="display:inline-block;background:var(--primary-gradient);color:#fff;font-size:11px;padding:2px 7px;border-radius:4px;margin-left:5px;vertical-align:middle;">官方认证</span>`;
 }
 let aiTag = isAIQQ(data.qq) ? '<span class="ai-tag">AI</span>' : '';
 card.innerHTML=`
 <div style="display:flex;flex-direction:column;${alignStyle}">
-<div style="font-size:13px;color:#888;margin-bottom:6px;">${data.name} · ${data.time}</div>
-<div style="display:flex;${isMine?'flex-direction:row-reverse':''}">
-<img src="${showAvatar}" class="post-avatar" onclick="showUserProfile('${data.qq}')" style="width:48px;height:48px;cursor:pointer;">
-<div style="padding:12px 18px;border-radius:14px;max-width:75%;${bgStyle}">
-<div class="${nameClass}" style="font-size:16px;font-weight:bold;margin-bottom:6px;">${data.name}${aiTag}${vBadge}</div>
-<div style="font-size:16px;margin-top:6px;">${data.text||''}</div>
+<div style="font-size:13px;color:#888;margin-bottom:8px;">${data.name} · ${data.time}</div>
+<div style="display:flex;${isMine?'flex-direction:row-reverse':''}; align-items: flex-start;">
+<img src="${showAvatar}" class="post-avatar" onclick="showUserProfile('${data.qq}')" style="width:46px;height:46px;cursor:pointer;">
+<div style="padding:14px 18px;border-radius:16px;max-width:75%;${bgStyle}">
+<div class="${nameClass}" style="font-size:15px;font-weight:bold;margin-bottom:6px;">${data.name}${aiTag}${vBadge}</div>
+<div style="font-size:15px;margin-top:4px;line-height:1.5;">${data.text||''}</div>
 ${imgHtml}
 </div>
 </div>
@@ -835,12 +837,14 @@ if(qq !== currentUserQQ) {
     btn.style.display = 'block';
     if(allContacts.find(c => c.qq === qq)) {
         btn.innerText = '✅ 已是联系人';
-        btn.style.background = '#888';
+        btn.style.background = '#555';
         btn.disabled = true;
+        btn.style.boxShadow = 'none';
     } else {
         btn.innerText = '➕ 添加到联系人';
-        btn.style.background = 'rgba(18,183,245,.92)';
+        btn.style.background = 'var(--primary-gradient)';
         btn.disabled = false;
+        btn.style.boxShadow = '0 4px 15px rgba(0,210,255,0.3)';
     }
 } else {
     btn.style.display = 'none';
@@ -873,8 +877,9 @@ function addFriendFromProfile() {
     // 更新按钮状态
     const btn = document.getElementById('profile-add-friend-btn');
     btn.innerText = '✅ 已是联系人';
-    btn.style.background = '#888';
+    btn.style.background = '#555';
     btn.disabled = true;
+    btn.style.boxShadow = 'none';
     alert('已添加到联系人！');
 }
 
@@ -930,8 +935,9 @@ aiAutoTimer = setInterval(async ()=>{
 function saveData(){localStorage.setItem('aiList',JSON.stringify(aiList));}
 function renderMsgList(){
 const container=document.getElementById('msg-list-container');container.innerHTML='';
-aiList.forEach(ai=>{
+aiList.forEach((ai, index)=>{
 const div=document.createElement('div');div.className='msg-item';div.onclick=()=>openChat(ai.id);
+div.style.animationDelay = `${index * 0.05}s`;
 if(ai.id!=='system_leyi'){
     div.oncontextmenu = (e) => {
         e.preventDefault();
@@ -955,21 +961,24 @@ function renderContacts(){
     const searchInput = document.getElementById('contact-search');
     const keyword = searchInput ? searchInput.value.trim().toLowerCase() : '';
     
+    let validIndex = 0;
     allContacts.forEach(c=>{
         if(keyword && !c.name.toLowerCase().includes(keyword) && !c.qq.includes(keyword)) {
             return;
         }
         
         const div=document.createElement('div');div.className='contact-item';div.onclick=()=>openPrivateChat(c);
+        div.style.animationDelay = `${validIndex * 0.05}s`;
+        validIndex++;
         
         let role = registeredUsers[c.qq] ? registeredUsers[c.qq].role : '';
         let roleText = roleName(role);
         let roleColor = '#888'; 
-        if(role === 'developer') roleColor = '#12b7f5';
+        if(role === 'developer') roleColor = '#00d2ff';
         if(role === 'boss') roleColor = '#ff3b30';
         if(role === 'admin') roleColor = '#00a854';
         
-        let roleHtml = `<span style="font-size:12px; color:${roleColor}; border:1px solid ${roleColor}; padding:1px 6px; border-radius:4px; margin-left:6px;">${roleText}</span>`;
+        let roleHtml = `<span style="font-size:12px; color:${roleColor}; border:1px solid ${roleColor}; padding:2px 8px; border-radius:6px; margin-left:8px; font-weight:bold;">${roleText}</span>`;
 
         div.innerHTML=`<img class="contact-avatar" src="${getAvatarUrl(c.qq)}">
                         <div class="contact-name">${c.name} (${c.qq})${verifiedBadgeHtml(c.qq)} ${roleHtml}</div>`;
@@ -1105,14 +1114,14 @@ renderContacts();
 }
 function renderAdminPanel(){
 let html = `
-<h3 style="margin-bottom:12px;margin-top:10px;">🛡️ 管理员特权（${roleName(currentAdminRole)}）</h3>
+<h3 style="margin-bottom:12px;margin-top:10px;color:#333;">🛡️ 管理员特权（${roleName(currentAdminRole)}）</h3>
 <button class="my-btn" onclick="toggleRainbow()">🌈 彩色渐变名字 ${rainbowNames.includes(currentUserQQ)?'（已开启）':'（已关闭）'}</button>
-<button class="my-btn" style="background:#12b7f5;" onclick="openEditMemory()">🧠 修改 AI 记忆</button>
+<button class="my-btn" style="background:var(--primary-gradient);" onclick="openEditMemory()">🧠 修改 AI 记忆</button>
 `;
 
 if(isHighAdmin()){
     html += `
-    <button class="my-btn" style="background:#12b7f5;" onclick="openCustomLevel()">🏅 自定义等级</button>
+    <button class="my-btn" style="background:var(--primary-gradient);" onclick="openCustomLevel()">🏅 自定义等级</button>
     <button class="my-btn danger" onclick="banUser()">🚫 封号用户</button>
     <button class="my-btn" style="background:#00a854;" onclick="unbanUser()">✅ 解封用户</button>
     <button class="my-btn gray" onclick="verifyUser()">🅥 授予官方认证</button>
@@ -1123,7 +1132,7 @@ if(isHighAdmin()){
 if(currentAdminRole === 'boss'){
     html += `
     <div style="border-top:1px dashed #ccc; margin:15px 0;"></div>
-    <div style="font-size:13px; color:#f53f3f; font-weight:bold; margin-bottom:8px;">⚠️ 主管专属高危操作</div>
+    <div style="font-size:14px; color:#f53f3f; font-weight:bold; margin-bottom:8px;">⚠️ 主管专属高危操作</div>
     <button class="my-btn danger" onclick="deleteUserAccount()">🗑️ 删除已注册账号</button>
     <button class="my-btn danger" onclick="revokeAdminPrivilege()">🔨 剥夺管理员/主管/开发者特权</button>
     <div style="border-top:1px dashed #ccc; margin:15px 0;"></div>
@@ -1138,7 +1147,7 @@ html += `
 <button class="my-btn gray" onclick="showAuditLog()">📋 查看后台记录</button>
 <button class="my-btn gray" onclick="showAllUsers()">👥 查看所有注册信息</button>
 <button class="my-btn gray" onclick="muteUser()">🔇 禁言用户</button>
-<button class="my-btn" style="background:#f39c12;" onclick="unmuteUser()">🔊 解除禁言</button>
+<button class="my-btn" style="background:linear-gradient(135deg, #f39c12 0%, #e67e22 100%);" onclick="unmuteUser()">🔊 解除禁言</button>
 `;
 
 document.getElementById('admin-panel').innerHTML = html;
@@ -1171,7 +1180,6 @@ function deleteUserAccount() {
         auditLog.push({type:'删除账号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'主管手动删除',time:new Date().toLocaleString()});
         localStorage.setItem('auditLog',JSON.stringify(auditLog));
         
-        // 🔴 向全网广播“踢下线”指令
         if(mqttClient && mqttClient.connected) {
             mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
                 type: 'admin_action',
@@ -1231,31 +1239,31 @@ function revokeAdminPrivilege() {
 }
 
 function showAllUsers(){
-    let html = '<table style="width:100%;border-collapse:collapse;font-size:14px;text-align:left;">';
-    html += '<tr style="border-bottom:2px solid #eee;background:#f9f9f9;"><th style="padding:8px;">QQ号</th><th style="padding:8px;">账号显示名称</th><th style="padding:8px;">用户等级</th></tr>';
+    let html = '<table style="width:100%;border-collapse:collapse;font-size:14px;text-align:left;margin-top:10px;">';
+    html += '<tr style="border-bottom:2px solid #eee;background:#f9f9f9;color:#555;"><th style="padding:12px 8px;">QQ号</th><th style="padding:12px 8px;">昵称</th><th style="padding:12px 8px;">等级</th></tr>';
     const qqs = Object.keys(registeredUsers);
     if(qqs.length === 0) {
-        html += '<tr><td colspan="3" style="padding:15px;text-align:center;color:#999;">暂无注册数据</td></tr>';
+        html += '<tr><td colspan="3" style="padding:20px;text-align:center;color:#999;">暂无注册数据</td></tr>';
     } else {
         qqs.forEach(qq => {
             const name = registeredUsers[qq].name || '未知名称';
             const role = registeredUsers[qq].role || '';
             const roleLabel = roleName(role);
             let roleColor = '#333';
-            if(role === 'developer') roleColor = '#12b7f5';
+            if(role === 'developer') roleColor = '#00d2ff';
             if(role === 'boss') roleColor = '#ff3b30';
             if(role === 'admin') roleColor = '#00a854';
             
             html += `<tr style="border-bottom:1px solid #f0f0f0;">
-                <td style="padding:8px;">${qq}</td>
-                <td style="padding:8px;">${name}</td>
-                <td style="padding:8px;color:${roleColor};font-weight:bold;">${roleLabel}</td>
+                <td style="padding:12px 8px;">${qq}</td>
+                <td style="padding:12px 8px;">${name}</td>
+                <td style="padding:12px 8px;color:${roleColor};font-weight:bold;">${roleLabel}</td>
             </tr>`;
         });
     }
     html += '</table>';
     const box = document.createElement('div'); box.className = 'modal'; box.style.display = 'flex';
-    box.innerHTML = `<div class="modal-content"><h3 style="text-align:center;">👥 所有注册用户信息</h3><div style="max-height:60vh;overflow-y:auto;">${html}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;
+    box.innerHTML = `<div class="modal-content"><h3 style="text-align:center;">👥 所有注册用户信息</h3><div style="max-height:60vh;overflow-y:auto;border:1px solid #eee;border-radius:10px;">${html}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;
     document.getElementById('app').appendChild(box);
 }
 
@@ -1270,7 +1278,7 @@ function revokeUser(){
     if(mqttClient&&mqttClient.connected){
         mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({
             type: 'admin_action',
-            action: 'revoke_role', // 借用 revoke_role 清除认证
+            action: 'revoke_role', 
             target: qq
         }));
     }
@@ -1283,7 +1291,7 @@ function revokeUser(){
 
 function toggleRainbow(){if(!currentAdminRole){alert('无权限');return;}const idx=rainbowNames.indexOf(currentUserQQ);if(idx>=0)rainbowNames.splice(idx,1);else rainbowNames.push(currentUserQQ);localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));renderAdminPanel();const container=document.getElementById('feed-container');container.innerHTML='';channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ));alert('彩色渐变名字已'+(idx>=0?'关闭':'开启'));}
 function openEditMemory(){document.getElementById('ai-memory-input').value = SYSTEM_AI.memory || '';document.getElementById('edit-memory-modal').style.display='flex';}
-function saveAIMemory(){if(!currentAdminRole){alert('无权限');return;}SYSTEM_AI.memory = document.getElementById('ai-memory-input').value.trim();const idx = aiList.findIndex(a=>a.id==='system_leyi');if(idx>=0) aiList[idx].memory = SYSTEM_AI.memory;saveData();document.getElementById('edit-memory-modal').style.display='none';alert('AI记忆已更新！');}function showAuditLog(){let html='<div style="font-weight:bold;margin-bottom:8px;">发布记录：</div>';publishLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.uploader} 上传 ${l.file} · 审核：${l.audit} ${l.revoked?'<span style="color:#ff3b30;">（已撤销）</span>':''}</div>`;});html+='<div style="font-weight:bold;margin:12px 0 8px;">操作记录：</div>';auditLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:6px 0;border-bottom:1px solid #f0f0f0;">${l.time} · ${l.operator} ${l.type} ${l.file}（${l.reason||'无'}）</div>`;});const box=document.createElement('div');box.className='modal';box.style.display='flex';box.innerHTML=`<div class="modal-content"><h3 style="text-align:center;">📋 后台记录</h3><div style="max-height:50vh;overflow-y:auto;font-size:14px;">${html||'暂无记录'}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;document.getElementById('app').appendChild(box);}
+function saveAIMemory(){if(!currentAdminRole){alert('无权限');return;}SYSTEM_AI.memory = document.getElementById('ai-memory-input').value.trim();const idx = aiList.findIndex(a=>a.id==='system_leyi');if(idx>=0) aiList[idx].memory = SYSTEM_AI.memory;saveData();document.getElementById('edit-memory-modal').style.display='none';alert('AI记忆已更新！');}function showAuditLog(){let html='<div style="font-weight:bold;margin-bottom:8px;color:#555;">发布记录：</div>';publishLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;color:#666;">${l.time} · ${l.uploader} 上传 ${l.file} · 审核：${l.audit} ${l.revoked?'<span style="color:#ff3b30;">（已撤销）</span>':''}</div>`;});html+='<div style="font-weight:bold;margin:16px 0 8px;color:#555;">操作记录：</div>';auditLog.slice(-30).reverse().forEach(l=>{html+=`<div style="padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;color:#666;">${l.time} · ${l.operator} ${l.type} ${l.file}（${l.reason||'无'}）</div>`;});const box=document.createElement('div');box.className='modal';box.style.display='flex';box.innerHTML=`<div class="modal-content"><h3 style="text-align:center;">📋 后台记录</h3><div style="max-height:60vh;overflow-y:auto;border:1px solid #eee;border-radius:10px;padding:10px;">${html||'暂无记录'}</div><div class="modal-btns"><button class="btn-cancel" onclick="this.closest('.modal').remove()">关闭</button></div></div>`;document.getElementById('app').appendChild(box);}
 function banUser(){
     if(!isHighAdmin()){alert('仅开发者与主管可封号');return;}
     const qq=prompt('输入要封号的用户QQ：');if(!qq)return;
@@ -1437,20 +1445,20 @@ let canDelete = false;
 if(currentAdminRole) canDelete = true;
 else if(data.qq === currentUserQQ) canDelete = true;
 
-let deleteBtn = canDelete ? `<button class="my-btn danger" style="margin-top:10px; padding:6px 12px; width:auto; font-size:13px;" onclick="deleteFile('${data.id}')">🗑️ 删除文件</button>` : '';
+let deleteBtn = canDelete ? `<button class="my-btn danger" style="margin-top:12px; padding:8px 14px; width:auto; font-size:13px;" onclick="deleteFile('${data.id}')">🗑️ 删除文件</button>` : '';
 
 card.innerHTML=`
 <div class="post-user"><img class="post-avatar" src="${getAvatarUrl(data.qq)}"><div class="post-name">${data.name}${verifiedBadgeHtml(data.qq)}</div></div>
-<div class="file-purpose"><b>文件说明：</b>${data.purpose}</div>
-<div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
-    <a class="file-download" href="${data.file}" download="${data.fileName}" style="margin-top:0;">📥 下载 ${data.fileName}</a>
+<div class="file-purpose" style="font-size:14px;color:#555;margin-top:10px;line-height:1.6;background:#f9f9f9;padding:12px;border-radius:10px;"><b>文件说明：</b>${data.purpose}</div>
+<div style="display:flex; align-items:center; gap:12px; margin-top:12px; flex-wrap:wrap;">
+    <a class="file-download" href="${data.file}" download="${data.fileName}" style="display:inline-block;padding:10px 20px;background:rgba(0,210,255,0.1);color:var(--primary);border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;transition:var(--transition);" onmouseover="this.style.background='rgba(0,210,255,0.2)'" onmouseout="this.style.background='rgba(0,210,255,0.1)'">📥 下载 ${data.fileName}</a>
     ${deleteBtn}
 </div>
-<div class="file-meta">上传时间：${data.time}</div>`;
+<div class="file-meta" style="font-size:13px;color:#999;margin-top:12px;">上传时间：${data.time}</div>`;
 container.appendChild(card);container.scrollTop=container.scrollHeight;
 }
 
-async function searchMusic(){const kw=document.getElementById('music-search').value.trim();if(!kw){alert('请输入歌名');return;}const box=document.getElementById('music-results');box.innerHTML='搜索中...';try{const r=await fetch('https://music.163.com/api/search/get/web?s='+encodeURIComponent(kw)+'&type=1&limit=10');const d=await r.json();const songs=(d.result&&d.result.songs)||[];box.innerHTML=songs.map(s=>`<div class="music-list-item" onclick="playMusic(${s.id},'${(s.name||'').replace(/'/g,'')}')"><span>${s.name}</span><span style="font-size:13px;color:#999;">${(s.artists||[]).map(a=>a.name).join('/')}</span></div>`).join('')||'没有找到歌曲';}catch(e){box.innerHTML='搜索失败，请稍后再试';}}
+async function searchMusic(){const kw=document.getElementById('music-search').value.trim();if(!kw){alert('请输入歌名');return;}const box=document.getElementById('music-results');box.innerHTML='搜索中...';try{const r=await fetch('https://music.163.com/api/search/get/web?s='+encodeURIComponent(kw)+'&type=1&limit=10');const d=await r.json();const songs=(d.result&&d.result.songs)||[];box.innerHTML=songs.map(s=>`<div class="music-list-item" onclick="playMusic(${s.id},'${(s.name||'').replace(/'/g,'')}')" style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee;cursor:pointer;transition:var(--transition);" onmouseover="this.style.background='#f9f9f9'" onmouseout="this.style.background='transparent'"><span>${s.name}</span><span style="font-size:13px;color:#999;">${(s.artists||[]).map(a=>a.name).join('/')}</span></div>`).join('')||'没有找到歌曲';}catch(e){box.innerHTML='搜索失败，请稍后再试';}}
 function playMusic(id,name){const player=document.getElementById('music-player');player.src='https://music.163.com/song/media/outer/url?id='+id+'.mp3';player.play().catch(()=>alert('该歌曲可能需要VIP或无法播放'));}
 function exportData(){const data={channelHistory,privateHistory,fileHistory,registeredUsers,userStats,customLevels,rainbowNames,mutedUsers,bannedUsers};const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lechuang_backup_'+Date.now()+'.json';a.click();}
 function importData(file){if(!file)return;const r=new FileReader();r.onload=e=>{try{const d=JSON.parse(e.target.result);if(d.channelHistory)channelHistory=d.channelHistory;if(d.privateHistory)privateHistory=d.privateHistory;if(d.fileHistory)fileHistory=d.fileHistory;if(d.registeredUsers)registeredUsers=d.registeredUsers;if(d.userStats)userStats=d.userStats;if(d.customLevels)customLevels=d.customLevels;if(d.rainbowNames)rainbowNames=d.rainbowNames;if(d.mutedUsers)mutedUsers=d.mutedUsers;if(d.bannedUsers)bannedUsers=d.bannedUsers;localStorage.setItem('channelHistory',JSON.stringify(channelHistory));localStorage.setItem('privateHistory',JSON.stringify(privateHistory));localStorage.setItem('fileHistory',JSON.stringify(fileHistory));localStorage.setItem('registeredUsers',JSON.stringify(registeredUsers));localStorage.setItem('userStats',JSON.stringify(userStats));localStorage.setItem('customLevels',JSON.stringify(customLevels));localStorage.setItem('rainbowNames',JSON.stringify(rainbowNames));localStorage.setItem('mutedUsers',JSON.stringify(mutedUsers));localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));alert('导入成功，刷新后生效');}catch(err){alert('文件格式错误');}};r.readAsText(file);}
