@@ -17,6 +17,8 @@
     --primary: #12b7f5;
     --primary-bg: rgba(18, 183, 245, 0.1);
     --shadow: 0 2px 10px rgba(0,0,0,0.03);
+    --danger: #ff3b30;
+    --danger-bg: #ffebeb;
 }
 body.dark-theme {
     --bg-main: #121212;
@@ -28,12 +30,45 @@ body.dark-theme {
     --primary: #00d2ff;
     --primary-bg: rgba(0, 210, 255, 0.15);
     --shadow: 0 2px 10px rgba(0,0,0,0.3);
+    --danger: #ff453a;
+    --danger-bg: rgba(255, 69, 58, 0.15);
 }
 
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 body{background-color:var(--bg-main);height:100dvh;display:flex;justify-content:center;overflow:hidden;font-size:16px;transition:background-color 0.3s, color 0.3s;}
 
-/* 隐藏主应用的初始状态 */
+/* ---------------- 封号警告拦截层 ---------------- */
+#ban-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    z-index: 999999; justify-content: center; align-items: center; padding: 20px;
+}
+#ban-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+.ban-alert-box {
+    background: var(--bg-card); border: 2px solid var(--danger);
+    width: 100%; max-width: 650px; border-radius: 16px;
+    padding: 24px; display: flex; flex-direction: column; gap: 16px;
+    box-shadow: 0 20px 60px rgba(255, 59, 48, 0.2);
+    animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ban-alert-title {
+    display: flex; align-items: center; gap: 12px; color: var(--danger);
+    font-size: 18px; font-weight: bold; line-height: 1.4;
+}
+.ban-icon {
+    width: 32px; height: 32px; background: var(--danger); color: #fff;
+    border-radius: 50%; display: flex; justify-content: center; align-items: center;
+    font-size: 20px; flex-shrink: 0; font-weight: bold;
+}
+.ban-alert-desc {
+    color: var(--text-main); font-size: 15px; line-height: 1.6;
+    background: var(--danger-bg); padding: 16px; border-radius: 10px;
+    border-left: 4px solid var(--danger);
+}
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes slideUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+/* ---------------- 主应用框架 ---------------- */
 #app{width:100%;max-width:1200px;height:100dvh;background-color:var(--bg-main);display:flex;flex-direction:column;position:relative;box-shadow:0 0 40px rgba(0,0,0,.1);background-size:cover;background-position:center;overflow:hidden;margin:0 auto;opacity:0;pointer-events:none;transition:opacity 0.3s, background-color 0.3s;}
 #app.show{opacity:1;pointer-events:auto;}
 
@@ -127,7 +162,7 @@ footer{height:65px;background:var(--bg-card);display:flex !important;flex-direct
 .my-big-avatar{width:90px;height:90px;border-radius:50%;object-fit:cover;margin:0 auto 12px;display:block;background:var(--bg-input)}
 .my-btn{width:100%;padding:14px;border:none;border-radius:12px;background:var(--primary);color:#fff;font-size:15px;cursor:pointer;margin-bottom:12px;font-weight:bold;transition:all 0.3s;}
 .my-btn.gray{background:var(--bg-input);color:var(--text-main)}
-.my-btn.danger{background:#ff3b30}
+.my-btn.danger{background:var(--danger)}
 .admin-btn{background:linear-gradient(90deg,#12b7f5,#0099ff);color:#fff;font-weight:bold}
 .music-box{background:var(--bg-card);border-radius:16px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow);transition:background 0.3s;}
 .music-box input{width:100%;padding:10px 14px;border:1px solid var(--border-color);border-radius:8px;margin-bottom:10px;outline:none;background:var(--bg-input);font-size:15px;color:var(--text-main);}
@@ -190,6 +225,19 @@ footer{height:65px;background:var(--bg-card);display:flex !important;flex-direct
 @keyframes blink { 50% { opacity: 0; } }
 </style>
 </head><body>
+
+<!-- 封号警告拦截层 -->
+<div id="ban-overlay">
+  <div class="ban-alert-box">
+    <div class="ban-alert-title" id="ban-title-en">
+      <div class="ban-icon">!</div>
+      <span id="ban-username">User</span> has violated platform agreements and has been banned.
+    </div>
+    <div class="ban-alert-desc" id="ban-title-cn">
+      该账号违反平台协议，已被系统自动封禁。
+    </div>
+  </div>
+</div>
 
 <!-- 1. 人机验证遮罩 -->
 <div id="human-check-overlay" class="hidden">
@@ -363,6 +411,31 @@ footer{height:65px;background:var(--bg-card);display:flex !important;flex-direct
 </div>
 
 <script>
+// ========== 敏感词与封号全局拦截 ==========
+const BANNED_WORDS = ['我是日本人', '日本人', '太君', '日本鬼子', '大日本帝国'];
+
+function triggerAutoBan(reasonText, targetName = "User") {
+    // 设置警告框文字（中英双语）
+    document.getElementById('ban-username').innerText = targetName;
+    
+    // 显示红框警告
+    document.getElementById('ban-overlay').classList.add('show');
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('login-page').style.display = 'none';
+    document.getElementById('human-check-overlay').classList.add('hidden');
+}
+
+function checkBannedWords(text) {
+    if(!text) return false;
+    const textStr = text.toLowerCase();
+    for(let word of BANNED_WORDS) {
+        if(textStr.includes(word.toLowerCase())) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ========== 主题切换逻辑 ==========
 function toggleTheme() {
     const body = document.body;
@@ -387,6 +460,14 @@ window.onload = function() {
     // 恢复状态
     const isVerified = localStorage.getItem('humanVerified') === '1';
     const isLoggedIn = !!localStorage.getItem('userQQ');
+    const currentQQ = localStorage.getItem('userQQ');
+    
+    // 检查本地缓存是否有封禁记录
+    if (currentQQ && bannedUsers[currentQQ]) {
+        const userName = registeredUsers[currentQQ] ? registeredUsers[currentQQ].name : currentQQ;
+        triggerAutoBan('账号已封禁', userName);
+        return;
+    }
 
     if (!isVerified) {
         document.getElementById('human-check-overlay').classList.remove('hidden');
@@ -505,7 +586,7 @@ function login(){
     const gname=document.getElementById('game-input').value.trim();
     if(!qq||!uname||!gname){alert('请填写完整信息（QQ号、昵称、游戏名）');return;}
     if(!/^\d{5,12}$/.test(qq)){alert('QQ号格式不正确，应为5-12位数字');return;}
-    if(bannedUsers[qq]){alert('该账号已被封禁，无法登录');return;}
+    if(bannedUsers[qq]){triggerAutoBan('账号已封禁', uname);return;}
     if(registeredUsers[qq]&&registeredUsers[qq].name!==uname){alert('该QQ号已被其他昵称注册，QQ号不能重复使用');return;}
     currentUserQQ=qq;currentUserName=uname;currentGameName=gname;
     const oldRec=registeredUsers[qq]||{};
@@ -603,7 +684,21 @@ if(data.type === 'admin_action') {
     if(data.action === 'ban' || data.action === 'unban') {
         if(data.action === 'ban') bannedUsers[data.target] = Date.now() + 999999999; else delete bannedUsers[data.target];
         localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
-        if(data.target === currentUserQQ && data.action === 'ban') { alert('您已被管理员封号，即将退出！'); logout(); }
+        
+        // 收到封号指令，如果是自己就强制拦截，如果是别人就弹全网警告
+        if(data.action === 'ban') {
+            const targetName = registeredUsers[data.target] ? registeredUsers[data.target].name : data.target;
+            if(data.target === currentUserQQ) {
+                triggerAutoBan('账号已封禁', targetName);
+            } else {
+                // 别人被自动封禁，显示警告框
+                document.getElementById('ban-username').innerText = targetName;
+                document.getElementById('ban-overlay').classList.add('show');
+                setTimeout(() => {
+                    if(currentUserQQ !== data.target) document.getElementById('ban-overlay').classList.remove('show');
+                }, 3000); // 3秒后自动关闭警告框
+            }
+        }
     }
     if(data.action === 'mute' || data.action === 'unmute') {
         if(data.action === 'mute') mutedUsers[data.target] = data.endTime; else delete mutedUsers[data.target];
@@ -631,7 +726,7 @@ if(data.type === 'admin_action') {
         localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers)); localStorage.setItem('userStats', JSON.stringify(userStats));
         allContacts = allContacts.filter(c => c.qq !== data.target);
         localStorage.setItem('allContacts', JSON.stringify(allContacts)); renderContacts();
-        if(data.target === currentUserQQ) { alert('您的账号已被主管删除，无法继续使用！'); localStorage.removeItem('userQQ'); location.reload(); }
+        if(data.target === currentUserQQ) { triggerAutoBan('账号已删除', currentUserName); }
     }
 }
 if (data.type === 'request_sync') {
@@ -688,18 +783,36 @@ function removeImage(){currentPublishImageBase64="";document.getElementById('fee
 function handleFileUpload(event){ const file=event.target.files[0];if(!file)return; if(file.size>8*1024*1024){alert('文件过大，请上传小于8MB的文件');event.target.value='';return;} pendingFileName=file.name; const reader=new FileReader(); reader.onload=function(e){ pendingFileBase64=e.target.result; const show=document.getElementById('file-selected-name'); show.style.display='block'; show.innerText='已选择：'+file.name+'（'+(file.size/1024).toFixed(1)+'KB）'; };reader.readAsDataURL(file); }
 
 function publishDynamic(){
-if(mutedUsers[currentUserQQ] && mutedUsers[currentUserQQ] > Date.now()){ const leftMs = mutedUsers[currentUserQQ] - Date.now(); const leftMins = Math.ceil(leftMs / 60000); alert('你已被禁言，剩余 ' + leftMins + ' 分钟'); return; }
-if(bannedUsers[currentUserQQ]){alert('你已被封号');return;}
-const input=document.getElementById('feed-input');const text=input.value.trim();
-if(!text&&!currentPublishImageBase64)return;
-if(!mqttClient||!mqttClient.connected){alert('频道未连接，请检查网络或稍后再试');return;}
-const feedData={id:'msg_'+Date.now(),type:'chat',qq:currentUserQQ,name:currentUserName,gameName:currentGameName,avatar:getAvatarUrl(currentUserQQ),text:text,image:currentPublishImageBase64,time:new Date().toLocaleTimeString(),rainbowList:rainbowNames,verified:isVerifiedUser(currentUserQQ)};
-mqttClient.publish(MQTT_TOPIC,JSON.stringify(feedData));
-if(!userStats[currentUserQQ])userStats[currentUserQQ]={name:currentUserName,avatar:feedData.avatar,msgCount:0,fileCount:0};
-userStats[currentUserQQ].msgCount++; localStorage.setItem('userStats',JSON.stringify(userStats));
-renderChannelMsg(feedData,true);
-channelHistory.push(feedData);localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
-input.value='';removeImage(); checkAndCallAI(text);
+    if(mutedUsers[currentUserQQ] && mutedUsers[currentUserQQ] > Date.now()){ const leftMs = mutedUsers[currentUserQQ] - Date.now(); const leftMins = Math.ceil(leftMs / 60000); alert('你已被禁言，剩余 ' + leftMins + ' 分钟'); return; }
+    if(bannedUsers[currentUserQQ]){triggerAutoBan('账号已封禁', currentUserName);return;}
+    
+    const input=document.getElementById('feed-input');const text=input.value.trim();
+    
+    // 敏感词检测
+    if(checkBannedWords(text)) {
+        // 1. 封禁自己
+        bannedUsers[currentUserQQ] = Date.now() + 999999999;
+        localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+        
+        // 2. 向全网广播封号指令，让所有人都看到
+        if(mqttClient && mqttClient.connected) {
+            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: currentUserQQ }));
+        }
+        
+        // 3. 弹窗拦截
+        triggerAutoBan('检测到违规言论', currentUserName);
+        return;
+    }
+
+    if(!text&&!currentPublishImageBase64)return;
+    if(!mqttClient||!mqttClient.connected){alert('频道未连接，请检查网络或稍后再试');return;}
+    const feedData={id:'msg_'+Date.now(),type:'chat',qq:currentUserQQ,name:currentUserName,gameName:currentGameName,avatar:getAvatarUrl(currentUserQQ),text:text,image:currentPublishImageBase64,time:new Date().toLocaleTimeString(),rainbowList:rainbowNames,verified:isVerifiedUser(currentUserQQ)};
+    mqttClient.publish(MQTT_TOPIC,JSON.stringify(feedData));
+    if(!userStats[currentUserQQ])userStats[currentUserQQ]={name:currentUserName,avatar:feedData.avatar,msgCount:0,fileCount:0};
+    userStats[currentUserQQ].msgCount++; localStorage.setItem('userStats',JSON.stringify(userStats));
+    renderChannelMsg(feedData,true);
+    channelHistory.push(feedData);localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
+    input.value='';removeImage(); checkAndCallAI(text);
 }
 
 function renderChannelMsg(data,isMine){
@@ -772,7 +885,6 @@ function typeWriterEffect(element, text, speed = 30) {
             if (i < text.length) {
                 element.innerText += text.charAt(i);
                 i++;
-                // 保持滚动条在最底部
                 const container = element.closest('.chat-container') || document.getElementById('feed-container');
                 if(container) container.scrollTop = container.scrollHeight;
             } else {
@@ -801,14 +913,11 @@ async function checkAndCallAI(text){
         const waitEl=document.getElementById(tempId);
         if(waitEl){
             const textEl = waitEl.querySelector('.bubble-text');
-            await typeWriterEffect(textEl, reply, 30); // 应用打字机效果
+            await typeWriterEffect(textEl, reply, 30);
         }
         
         const aiData={id:'msg_'+Date.now(),type:'chat',qq:calledAI.name,name:calledAI.name,isAI:true,avatar:calledAI.avatar,text:reply,time:new Date().toLocaleTimeString()};
         mqttClient.publish(MQTT_TOPIC,JSON.stringify(aiData));
-        
-        // 移除临时卡片（避免重复），由于我们刚才已经在上面渲染过了，所以直接把临时卡片替换掉，或者干脆重新渲染整个列表
-        // 为了避免视觉跳跃，这里直接给临时卡片换上真实ID
         if(waitEl) waitEl.dataset.id = aiData.id;
 
         channelHistory.push(aiData);localStorage.setItem('channelHistory',JSON.stringify(channelHistory));
@@ -901,17 +1010,29 @@ function openPrivateChat(contact){
 }
 
 function sendMessage(){
-const text=document.getElementById('chat-input').value.trim();
-if(!text||!currentChatAI)return;
-document.getElementById('chat-input').value='';appendBubble(text,true);
-if(currentChatAI.qq){
-    if(!mqttClient || !mqttClient.connected) { alert('未连接网络'); return; }
-    const topic='my_chat_v7_private_'+[currentUserQQ,currentChatAI.qq].sort().join('_');
-    mqttClient.publish(topic,JSON.stringify({text:text,name:currentUserName}));
-    if(!privateHistory[currentChatAI.qq])privateHistory[currentChatAI.qq]=[];
-    privateHistory[currentChatAI.qq].push({text:text,isMe:true,time:new Date().toLocaleTimeString()});
-    localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
-}else{ chatHistory.push({role:"user",content:text}); callAIApi(chatHistory); }
+    const text=document.getElementById('chat-input').value.trim();
+    if(!text||!currentChatAI)return;
+
+    // 敏感词检测
+    if(checkBannedWords(text)) {
+        bannedUsers[currentUserQQ] = Date.now() + 999999999;
+        localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+        if(mqttClient && mqttClient.connected) {
+            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: currentUserQQ }));
+        }
+        triggerAutoBan('检测到违规言论', currentUserName);
+        return;
+    }
+
+    document.getElementById('chat-input').value='';appendBubble(text,true);
+    if(currentChatAI.qq){
+        if(!mqttClient || !mqttClient.connected) { alert('未连接网络'); return; }
+        const topic='my_chat_v7_private_'+[currentUserQQ,currentChatAI.qq].sort().join('_');
+        mqttClient.publish(topic,JSON.stringify({text:text,name:currentUserName}));
+        if(!privateHistory[currentChatAI.qq])privateHistory[currentChatAI.qq]=[];
+        privateHistory[currentChatAI.qq].push({text:text,isMe:true,time:new Date().toLocaleTimeString()});
+        localStorage.setItem('privateHistory',JSON.stringify(privateHistory));
+    }else{ chatHistory.push({role:"user",content:text}); callAIApi(chatHistory); }
 }
 
 function appendBubble(text,isMe){
@@ -1066,7 +1187,7 @@ function banUser(){
     bannedUsers[qq]=Date.now()+days*86400000; localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));
     if(mqttClient && mqttClient.connected){ mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: qq })); }
     auditLog.push({type:'封号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:days+'天',time:new Date().toLocaleString()}); localStorage.setItem('auditLog',JSON.stringify(auditLog));
-    if(qq===currentUserQQ){alert('已封禁自己，即将退出');logout();return;} alert('已封号用户 '+qq+' '+days+'天');
+    if(qq===currentUserQQ){triggerAutoBan('已封禁自己');return;} alert('已封号用户 '+qq+' '+days+'天');
 }
 function unbanUser(){
     if(!isHighAdmin()){alert('仅开发者与主管可解封');return;}
