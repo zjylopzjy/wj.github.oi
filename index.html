@@ -741,12 +741,25 @@ if(data.type === 'admin_action') {
         userStats[data.target].verified = true;
         localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers)); localStorage.setItem('userStats', JSON.stringify(userStats));
     }
+    // 🔴 修复彻底删除逻辑
     if(data.action === 'kick_out') {
-        delete registeredUsers[data.target]; delete userStats[data.target];
-        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers)); localStorage.setItem('userStats', JSON.stringify(userStats));
+        delete registeredUsers[data.target]; 
+        delete userStats[data.target];
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers)); 
+        localStorage.setItem('userStats', JSON.stringify(userStats));
+        
         allContacts = allContacts.filter(c => c.qq !== data.target);
-        localStorage.setItem('allContacts', JSON.stringify(allContacts)); renderContacts();
-        if(data.target === currentUserQQ) { triggerAutoBan(currentUserName); }
+        localStorage.setItem('allContacts', JSON.stringify(allContacts)); 
+        renderContacts();
+        
+        if(data.target === currentUserQQ) { 
+            // 如果是自己，把数据全部清空，并且不让再登录
+            localStorage.removeItem('userQQ');
+            localStorage.removeItem('userName');
+            localStorage.removeItem('adminRole');
+            alert('您的账号已被主管彻底删除，无法继续使用！'); 
+            location.reload(); 
+        }
     }
 }
 if (data.type === 'request_sync') {
@@ -1144,12 +1157,34 @@ function deleteUserAccount() {
     const qq = prompt('请输入要【彻底删除】的注册用户QQ号：');
     if(!qq || qq === currentUserQQ) { if(qq === currentUserQQ) alert('不能删除自己！'); return; }
     if(!registeredUsers[qq] && !userStats[qq]) { alert('该QQ号在本机没有注册记录'); return; }
+    
     if(confirm(`警告：确定要彻底删除用户 ${qq} 的注册信息吗？`)) {
-        delete registeredUsers[qq]; delete userStats[qq]; delete customLevels[qq]; delete mutedUsers[qq]; delete bannedUsers[qq];
-        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers)); localStorage.setItem('userStats', JSON.stringify(userStats)); localStorage.setItem('customLevels', JSON.stringify(customLevels)); localStorage.setItem('mutedUsers', JSON.stringify(mutedUsers)); localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
-        auditLog.push({type:'删除账号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'主管手动删除',time:new Date().toLocaleString()}); localStorage.setItem('auditLog',JSON.stringify(auditLog));
-        if(mqttClient && mqttClient.connected) { mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'kick_out', target: qq })); }
-        alert(`用户 ${qq} 已彻底删除。`); const fc=document.getElementById('feed-container'); if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); } renderContacts();
+        // 1. 管理员本地删除
+        delete registeredUsers[qq]; 
+        delete userStats[qq]; 
+        delete customLevels[qq]; 
+        delete mutedUsers[qq]; 
+        delete bannedUsers[qq];
+        
+        localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers)); 
+        localStorage.setItem('userStats', JSON.stringify(userStats)); 
+        localStorage.setItem('customLevels', JSON.stringify(customLevels)); 
+        localStorage.setItem('mutedUsers', JSON.stringify(mutedUsers)); 
+        localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
+        
+        auditLog.push({type:'删除账号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:'主管手动删除',time:new Date().toLocaleString()}); 
+        localStorage.setItem('auditLog',JSON.stringify(auditLog));
+        
+        // 2. 向全网广播“踢下线”指令，并让他把自己的缓存删了
+        if(mqttClient && mqttClient.connected) { 
+            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'kick_out', target: qq })); 
+        }
+        
+        alert(`用户 ${qq} 已彻底删除。若该用户在线，已被强制踢下线且清空本地数据。`); 
+        
+        const fc=document.getElementById('feed-container'); 
+        if(fc){ fc.innerHTML=''; channelHistory.forEach(item=>renderChannelMsg(item,item.qq===currentUserQQ)); } 
+        renderContacts();
     }
 }
 
