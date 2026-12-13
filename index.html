@@ -39,7 +39,7 @@ body.dark-theme {
 *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 body{background-color:var(--bg-main);height:100dvh;display:flex;justify-content:center;overflow:hidden;font-size:16px;transition:background-color 0.3s, color 0.3s;}
 
-/* ---------------- 极简封号警告拦截层 (完全还原截图) ---------------- */
+/* ---------------- 极简封号警告拦截层 ---------------- */
 #ban-overlay {
     display: none; position: fixed; inset: 0; background: #ffffff;
     z-index: 999999; justify-content: center; align-items: flex-start; padding-top: 20px;
@@ -56,17 +56,17 @@ body.dark-theme #ban-overlay { background: #121212; }
 }
 
 .ban-alert-title {
-    display: flex; align-items: center; gap: 12px; color: var(--danger);
+    display: flex; align-items: flex-start; gap: 12px; color: var(--danger);
     font-size: 15px; line-height: 1.5;
 }
 .ban-icon {
     width: 22px; height: 22px; background: var(--danger); color: #fff;
     border-radius: 50%; display: flex; justify-content: center; align-items: center;
-    font-size: 14px; flex-shrink: 0; font-weight: bold;
+    font-size: 14px; flex-shrink: 0; font-weight: bold; margin-top: 2px;
 }
 .ban-alert-desc {
     color: var(--danger); font-size: 14px; line-height: 1.5;
-    padding-left: 34px; /* 对齐图标右侧 */
+    padding-left: 34px; 
 }
 
 /* ---------------- 主应用框架 ---------------- */
@@ -232,11 +232,12 @@ footer{height:65px;background:var(--bg-card);display:flex !important;flex-direct
   <div class="ban-alert-box">
     <div class="ban-alert-title">
       <div class="ban-icon">!</div>
-      <span id="ban-username">User</span>
-      Your account has been disabled after an automatic review of your recent activities.
+      <div>
+        Your account has been disabled after an automatic review of your recent activities.
+      </div>
     </div>
     <div class="ban-alert-desc" id="ban-title-cn">
-        经系统自动审核你近期的活动，你的账号已被封禁
+      经系统自动审核你近期的活动，该账号已被封禁。
     </div>
   </div>
 </div>
@@ -414,13 +415,10 @@ footer{height:65px;background:var(--bg-card);display:flex !important;flex-direct
 
 <script>
 // ========== 敏感词与封号全局拦截 ==========
-const BANNED_WORDS = ['我是日本人', '你是太君', '我是太君', '我是日本鬼子', '你是日本鬼子'];
+const BANNED_WORDS = ['我是日本人', '日本人', '太君', '日本鬼子', '大日本帝国'];
 
-function triggerAutoBan(reasonText, targetName = "User") {
-    // 设置警告框文字（中英双语）
-    document.getElementById('ban-username').innerText = targetName;
-    
-    // 显示红框警告
+function triggerAutoBan(targetName = "该用户") {
+    document.getElementById('ban-title-cn').innerHTML = `经系统自动审核你近期的活动，<b>${targetName}</b> 违反平台协议已被封禁。`;
     document.getElementById('ban-overlay').classList.add('show');
     document.getElementById('app').style.display = 'none';
     document.getElementById('login-page').style.display = 'none';
@@ -453,21 +451,18 @@ function toggleTheme() {
 }
 
 window.onload = function() {
-    // 恢复主题
     if (localStorage.getItem('theme') === 'dark') {
         document.body.classList.add('dark-theme');
         document.getElementById('theme-toggle').innerText = '☀️';
     }
 
-    // 恢复状态
     const isVerified = localStorage.getItem('humanVerified') === '1';
     const isLoggedIn = !!localStorage.getItem('userQQ');
     const currentQQ = localStorage.getItem('userQQ');
     
-    // 检查本地缓存是否有封禁记录
     if (currentQQ && bannedUsers[currentQQ]) {
         const userName = registeredUsers[currentQQ] ? registeredUsers[currentQQ].name : currentQQ;
-        triggerAutoBan('账号已封禁', userName);
+        triggerAutoBan(userName);
         return;
     }
 
@@ -588,7 +583,7 @@ function login(){
     const gname=document.getElementById('game-input').value.trim();
     if(!qq||!uname||!gname){alert('请填写完整信息（QQ号、昵称、游戏名）');return;}
     if(!/^\d{5,12}$/.test(qq)){alert('QQ号格式不正确，应为5-12位数字');return;}
-    if(bannedUsers[qq]){triggerAutoBan('账号已封禁', uname);return;}
+    if(bannedUsers[qq]){triggerAutoBan(uname);return;}
     if(registeredUsers[qq]&&registeredUsers[qq].name!==uname){alert('该QQ号已被其他昵称注册，QQ号不能重复使用');return;}
     currentUserQQ=qq;currentUserName=uname;currentGameName=gname;
     const oldRec=registeredUsers[qq]||{};
@@ -687,18 +682,41 @@ if(data.type === 'admin_action') {
         if(data.action === 'ban') bannedUsers[data.target] = Date.now() + 999999999; else delete bannedUsers[data.target];
         localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
         
-        // 收到封号指令，如果是自己就强制拦截，如果是别人就弹全网警告
         if(data.action === 'ban') {
             const targetName = registeredUsers[data.target] ? registeredUsers[data.target].name : data.target;
-            if(data.target === currentUserQQ) {
-                triggerAutoBan('账号已封禁', targetName);
+            
+            // 只有管理员及以上权限才会收到提示并记录
+            if(currentAdminRole && (currentAdminRole === 'developer' || currentAdminRole === 'boss' || currentAdminRole === 'admin')) {
+                if(data.isAutoBan) {
+                    // 如果是系统自动封禁，全网管理员弹窗提示3秒
+                    document.getElementById('ban-title-cn').innerHTML = `经系统自动审核，<b>${targetName}</b> 违反平台协议已被封禁。`;
+                    document.getElementById('ban-overlay').classList.add('show');
+                    setTimeout(() => {
+                        if(currentUserQQ !== data.target) document.getElementById('ban-overlay').classList.remove('show');
+                    }, 3000);
+                    
+                    // 记录操作日志
+                    auditLog.push({type:'系统封号',operator:'系统',operatorQQ:'System',file:'用户'+data.target,reason:'触发违禁词',time:new Date().toLocaleString()});
+                    localStorage.setItem('auditLog',JSON.stringify(auditLog));
+                    if(document.getElementById('admin-panel').style.display === 'block') renderAdminPanel();
+                } else {
+                    // 如果是管理员手动封禁
+                    if(data.target === currentUserQQ) {
+                        triggerAutoBan(targetName);
+                    } else {
+                        alert(`您已成功封禁用户 ${targetName}`);
+                    }
+                }
             } else {
-                // 别人被自动封禁，显示警告框
-                document.getElementById('ban-username').innerText = targetName;
-                document.getElementById('ban-overlay').classList.add('show');
-                setTimeout(() => {
-                    if(currentUserQQ !== data.target) document.getElementById('ban-overlay').classList.remove('show');
-                }, 3000); // 3秒后自动关闭警告框
+                // 普通用户如果是自己被封了，直接拦截
+                if(data.target === currentUserQQ) {
+                    triggerAutoBan(targetName);
+                }
+            }
+        } else {
+            // 解封逻辑
+            if(currentAdminRole && (currentAdminRole === 'developer' || currentAdminRole === 'boss' || currentAdminRole === 'admin')) {
+                if(data.target !== currentUserQQ) alert(`已解封用户 ${registeredUsers[data.target] ? registeredUsers[data.target].name : data.target}`);
             }
         }
     }
@@ -728,7 +746,7 @@ if(data.type === 'admin_action') {
         localStorage.setItem('registeredUsers', JSON.stringify(registeredUsers)); localStorage.setItem('userStats', JSON.stringify(userStats));
         allContacts = allContacts.filter(c => c.qq !== data.target);
         localStorage.setItem('allContacts', JSON.stringify(allContacts)); renderContacts();
-        if(data.target === currentUserQQ) { triggerAutoBan('账号已删除', currentUserName); }
+        if(data.target === currentUserQQ) { triggerAutoBan(currentUserName); }
     }
 }
 if (data.type === 'request_sync') {
@@ -786,7 +804,7 @@ function handleFileUpload(event){ const file=event.target.files[0];if(!file)retu
 
 function publishDynamic(){
     if(mutedUsers[currentUserQQ] && mutedUsers[currentUserQQ] > Date.now()){ const leftMs = mutedUsers[currentUserQQ] - Date.now(); const leftMins = Math.ceil(leftMs / 60000); alert('你已被禁言，剩余 ' + leftMins + ' 分钟'); return; }
-    if(bannedUsers[currentUserQQ]){triggerAutoBan('账号已封禁', currentUserName);return;}
+    if(bannedUsers[currentUserQQ]){triggerAutoBan(currentUserName);return;}
     
     const input=document.getElementById('feed-input');const text=input.value.trim();
     
@@ -795,9 +813,9 @@ function publishDynamic(){
         bannedUsers[currentUserQQ] = Date.now() + 999999999;
         localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
         if(mqttClient && mqttClient.connected) {
-            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: currentUserQQ }));
+            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: currentUserQQ, isAutoBan: true }));
         }
-        triggerAutoBan('检测到违规言论', currentUserName);
+        triggerAutoBan(currentUserName);
         return;
     }
 
@@ -1015,9 +1033,9 @@ function sendMessage(){
         bannedUsers[currentUserQQ] = Date.now() + 999999999;
         localStorage.setItem('bannedUsers', JSON.stringify(bannedUsers));
         if(mqttClient && mqttClient.connected) {
-            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: currentUserQQ }));
+            mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: currentUserQQ, isAutoBan: true }));
         }
-        triggerAutoBan('检测到违规言论', currentUserName);
+        triggerAutoBan(currentUserName);
         return;
     }
 
@@ -1182,7 +1200,7 @@ function banUser(){
     const qq=prompt('输入要封号的用户QQ：');if(!qq)return;
     let days=parseInt(prompt('封号时长（天，最多365）：','1')||'1'); if(days<=0)return;if(days>365)days=365;
     bannedUsers[qq]=Date.now()+days*86400000; localStorage.setItem('bannedUsers',JSON.stringify(bannedUsers));
-    if(mqttClient && mqttClient.connected){ mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: qq })); }
+    if(mqttClient && mqttClient.connected){ mqttClient.publish(MQTT_USERS_TOPIC, JSON.stringify({ type: 'admin_action', action: 'ban', target: qq, isAutoBan: false })); }
     auditLog.push({type:'封号',operator:currentUserName,operatorQQ:currentUserQQ,file:'用户'+qq,reason:days+'天',time:new Date().toLocaleString()}); localStorage.setItem('auditLog',JSON.stringify(auditLog));
     if(qq===currentUserQQ){triggerAutoBan('已封禁自己');return;} alert('已封号用户 '+qq+' '+days+'天');
 }
